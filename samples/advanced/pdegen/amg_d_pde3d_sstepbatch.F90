@@ -742,7 +742,15 @@ program amg_d_pde3d_sstepbatch
   block
     character(len=16) :: tmr_env
     call get_environment_variable('PSB_SPMM_TIMERS', tmr_env)
-    if ((len_trim(tmr_env) > 0) .and. (tmr_env(1:1) /= '0')) call psb_print_timers(ctxt)
+    if ((len_trim(tmr_env) > 0) .and. (tmr_env(1:1) /= '0')) then
+      ! Announce it unconditionally. A header with no rows under it means the
+      ! solver never armed its timers, which is a different fault from the
+      ! driver never reaching this point at all, and the two are otherwise
+      ! indistinguishable from an empty output.
+      if (iam == psb_root_) write(psb_out_unit, '("SPMM phase breakdown (PSB_SPMM_TIMERS=",a,"):")') trim(tmr_env)
+      call psb_print_timers(ctxt)
+      if (iam == psb_root_) write(psb_out_unit, '("end of SPMM phase breakdown")')
+    end if
   end block
 
   !
