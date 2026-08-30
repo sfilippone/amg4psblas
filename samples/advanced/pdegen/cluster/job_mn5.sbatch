@@ -140,6 +140,16 @@ if [ "$PROFILER" = "extrae" ] && [ -z "$TRACE_DIR" ]; then
 fi
 [ -n "$TRACE_DIR" ] && mkdir -p "$TRACE_DIR"
 
+# hcoll, Mellanox's hierarchical collectives, fails to initialise on this stack
+# and prints one "mca_coll_hcoll_save_coll_handlers failed" per rank before
+# OpenMPI silently falls back to tuned/basic. The fallback is fine, but which
+# component ends up serving MPI_Allreduce is precisely what these runs measure,
+# so pin it rather than leave it to the outcome of a failed probe. Set
+# HCOLL=1 to put it back and see whether it changes the reduction cost.
+if [ "${HCOLL:-0}" = "0" ]; then
+  export OMPI_MCA_coll_hcoll_enable=0
+fi
+
 mkdir -p results inputs
 NP=$(( SLURM_NNODES * SLURM_NTASKS_PER_NODE ))
 
