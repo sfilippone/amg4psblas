@@ -79,11 +79,14 @@ program amg_d_pde3d_sstepbatch
 #if defined(PSB_OPENMP)
   use omp_lib
 #endif
+#if defined(PSB_HAVE_CUDA)
+  use psb_cuda_mod
+#endif
 
   implicit none
   ! input parameters
   character(len=20) :: kmethd, ptype
-  character(len=5)  :: afmt
+  character(len=5)  :: afmt, buildfmt
   character(len=32) :: pdecoeff
   integer(psb_ipk_) :: idim
   integer(psb_epk_) :: system_size
@@ -105,6 +108,31 @@ program amg_d_pde3d_sstepbatch
   ! parallel environment
   type(psb_ctxt_type)   :: ctxt
   integer(psb_ipk_)     :: iam, np, nth
+  ! GPU variables
+  type(psb_d_ell_sparse_mat), target  :: aell
+  type(psb_d_csr_sparse_mat), target  :: acsr
+  type(psb_d_csc_sparse_mat), target  :: acsc
+  type(psb_d_coo_sparse_mat), target  :: acoo
+  type(psb_d_hll_sparse_mat), target  :: ahll
+  type(psb_d_hdia_sparse_mat), target :: ahdia
+  type(psb_d_dns_sparse_mat), target  :: adns
+  type(psb_d_base_vect_type), target  :: dvect
+  type(psb_i_base_vect_type), target  :: ivect
+#if defined(PSB_HAVE_CUDA)
+  type(psb_d_cuda_hlg_sparse_mat), target   :: ahlg
+  type(psb_d_cuda_csrg_sparse_mat), target  :: acsrg
+  type(psb_d_cuda_elg_sparse_mat), target   :: aelg
+  type(psb_d_cuda_hdiag_sparse_mat), target :: ahdiag
+  type(psb_d_vect_cuda), target         :: dvgpu
+  type(psb_i_vect_cuda), target         :: ivgpu
+  class(psb_d_base_sparse_mat), pointer :: amold => ahlg
+  class(psb_d_base_vect_type), pointer  :: vmold => dvgpu
+  class(psb_i_base_vect_type), pointer  :: imold => ivgpu
+#else
+  class(psb_d_base_sparse_mat), pointer :: amold => acsr
+  class(psb_d_base_vect_type), pointer  :: vmold => dvect
+  class(psb_i_base_vect_type), pointer  :: imold => ivect
+#endif
 
   ! solver parameters
   integer(psb_ipk_) :: itmax, itrace, istopc, irst, nlv
@@ -227,8 +255,13 @@ program amg_d_pde3d_sstepbatch
 
   info = psb_success_
 
+  write(buildfmt, '("CSR")')
+
   call psb_init(ctxt)
   call psb_info(ctxt, iam, np)
+#if defined(PSB_HAVE_CUDA)
+  call psb_cuda_init(ctxt)
+#endif
 #if defined(PSB_OPENMP)
   !$OMP parallel shared(nth)
     !$OMP master
@@ -256,6 +289,10 @@ program amg_d_pde3d_sstepbatch
     write(*, *) 'Welcome to AMG4PSBLAS version: ', amg_version_string_
     write(*, *) 'This is the ', trim(name), ' sample program'
   end if
+#if defined(PSB_HAVE_CUDA)
+  write(*, *) 'Process ', iam, ' running on device: ', psb_cuda_getDevice(), ' out of', psb_cuda_getDeviceCount()
+  write(*, *) 'Process ', iam, ' device ', psb_cuda_getDevice(), ' is a: ', trim(psb_cuda_DeviceName())
+#endif
 
   !
   ! Get parameters
@@ -269,22 +306,22 @@ program amg_d_pde3d_sstepbatch
   t1 = psb_wtime()
   select case(psb_toupper(trim(pdecoeff)))
     case("POISSON")
-      call amg_gen_pde3d(ctxt, idim, a, b, x, desc_a, afmt, &
+      call amg_gen_pde3d(ctxt, idim, a, b, x, desc_a, buildfmt, &
                         & a1_poisson, a2_poisson, a3_poisson, &
                         & b1_poisson, b2_poisson, b3_poisson, &
                         & c_poisson, g_poisson, info)
     case("EXP")
-      call amg_gen_pde3d(ctxt, idim, a, b, x, desc_a, afmt, &
+      call amg_gen_pde3d(ctxt, idim, a, b, x, desc_a, buildfmt, &
                         & a1_exp, a2_exp, a3_exp, &
                         & b1_exp, b2_exp, b3_exp, &
                         & c_exp, g_exp, info)
     case("BOX")
-      call amg_gen_pde3d(ctxt, idim, a, b, x, desc_a, afmt, &
+      call amg_gen_pde3d(ctxt, idim, a, b, x, desc_a, buildfmt, &
                         & a1_box, a2_box, a3_box, &
                         & b1_box, b2_box, b3_box, &
                         & c_box, g_box, info)
     case("GAUSS")
-      call amg_gen_pde3d(ctxt, idim, a, b, x, desc_a, afmt, &
+      call amg_gen_pde3d(ctxt, idim, a, b, x, desc_a, buildfmt, &
                         & a1_gauss, a2_gauss, a3_gauss, &
                         & b1_gauss, b2_gauss, b3_gauss, &
                         & c_gauss, g_gauss, info)
@@ -305,7 +342,7 @@ program amg_d_pde3d_sstepbatch
   end if
 
   if (iam == psb_root_) write(psb_out_unit, '("PDE Coefficients             : ", a)') pdecoeff
-  if (iam == psb_root_) write(psb_out_unit, '("Overall matrix creation time : ",es12.5)') tpgen
+  if (iam == psb_root_) write(psb_out_unit, '("Overall matrix creation time : ", es12.5)') tpgen
   if (iam == psb_root_) write(psb_out_unit, '(" ")')
   
   !
@@ -477,6 +514,74 @@ program amg_d_pde3d_sstepbatch
     end if
   end select
 
+! Select the appropriate GPU format
+  if( iam == psb_root_) write(psb_out_unit, '("Converting matrix to: ", A)') afmt
+
+  select case (psb_toupper(afmt))
+#ifdef PSB_HAVE_CUDA
+    case("HLG")
+      amold => ahlg
+      vmold => dvgpu
+      imold => ivgpu
+    case("CSRG")
+      amold => acsrg
+      vmold => dvgpu
+      imold => ivgpu
+    case("HDIAG")
+      amold => ahdiag
+      vmold => dvgpu
+      imold => ivgpu
+    case("ELG")
+      amold => aelg
+      vmold => dvgpu
+      imold => ivgpu
+#endif
+    case("CSR")
+      amold => acsr
+      vmold => dvect
+      imold => ivect
+    case("HLL")
+      amold => ahll
+      vmold => dvect
+      imold => ivect
+    case("ELL")
+      amold => aell
+      vmold => dvect
+      imold => ivect
+    case("CSC")
+      amold => acsc
+      vmold => dvect
+      imold => ivect
+    case("COO")
+      amold => acoo
+      vmold => dvect
+      imold => ivect
+    case("HDIA")
+      amold => ahdia
+      vmold => dvect
+      imold => ivect
+    case("ADNS")
+      amold => adns
+      vmold => dvect
+      imold => ivect
+    case default
+#ifdef PSB_HAVE_CUDA
+      amold => ahlg
+      vmold => dvgpu
+      imold => ivgpu
+#else
+      amold => acsr
+      vmold => dvect
+      imold => ivect
+#endif
+   end select
+
+  ! Convert A, DESC_A, X, B to a GPU-enabled format
+  call desc_a%cnv(mold = imold)
+  call a%cscnv(info, mold = amold)
+  call psb_geasb(x, desc_a, info, mold = vmold)
+  call psb_geasb(b, desc_a, info, mold = vmold)
+
   ! build the preconditioner
   call psb_barrier(ctxt)
   t1 = psb_wtime()
@@ -525,8 +630,8 @@ program amg_d_pde3d_sstepbatch
 
   call psb_barrier(ctxt)
 
-  allocate(sValues(4))
-  sValues = [1, 5, 10, 15]   ! 1 is a placeholder for CG method
+  allocate(sValues(5))
+  sValues = [1, 4, 6, 8, 10]   ! 1 is a placeholder for CG method
   allocate(Gsolvers(1))
   Gsolvers = ['LCC'] !, 'LLU', 'FGS' 
 
@@ -537,8 +642,8 @@ program amg_d_pde3d_sstepbatch
 
   call psb_geall(b_copy, desc_a, info)
   call psb_geall(x_copy, desc_a, info)
-  call psb_geasb(b_copy, desc_a, info)
-  call psb_geasb(x_copy, desc_a, info)
+  call psb_geasb(b_copy, desc_a, info, mold = vmold)
+  call psb_geasb(x_copy, desc_a, info, mold = vmold)
 
   call psb_geaxpby(done, b, dzero, b_copy, desc_a, info)
   call psb_geaxpby(done, x, dzero, x_copy, desc_a, info)
@@ -561,7 +666,7 @@ program amg_d_pde3d_sstepbatch
                       & itrace = s_choice%itrace, istop = s_choice%istopc, &
                       & irst = s_choice%irst, steps = sValues(indS), &
                       & base_type = s_choice%base_type, eigext = eigext, &
-                      & Gram_solver = Gsolvers(indG))
+                      & Gram_solver = Gsolvers(indG), alg_version = 1)
       call psb_barrier(ctxt)
       tslv(indS, indG, 1) = psb_wtime() - t1;
       call psb_amx(ctxt, tslv(indS, indG, 1))
@@ -569,12 +674,12 @@ program amg_d_pde3d_sstepbatch
       call psb_geaxpby(done, b, dzero, b_copy, desc_a, info)
       call psb_geaxpby(done, x, dzero, x_copy, desc_a, info)
       t1 = psb_wtime()
-      call psb_krylov('SSTEPCG1', a, prec, b_copy, x_copy, s_choice%eps, desc_a, info, &
+      call psb_krylov('SSTEPCG', a, prec, b_copy, x_copy, s_choice%eps, desc_a, info, &
                       & itmax = s_choice%itmax, iter = iter(indS, indG), err = err, &
                       & itrace = s_choice%itrace, istop = s_choice%istopc, &
                       & irst = s_choice%irst, steps = sValues(indS), &
                       & base_type = s_choice%base_type, eigext = eigext, &
-                      & Gram_solver = Gsolvers(indG))
+                      & Gram_solver = Gsolvers(indG), alg_version = 2)
       call psb_barrier(ctxt)
       tslv(indS, indG, 2) = psb_wtime() - t1;
       call psb_amx(ctxt, tslv(indS, indG, 2))
@@ -672,6 +777,9 @@ program amg_d_pde3d_sstepbatch
     call psb_errpush(info, name, a_err = ch_err)
     goto 9999
   end if
+#if defined(PSB_HAVE_CUDA)
+  call psb_cuda_exit()
+#endif
   call psb_exit(ctxt)
   stop
 

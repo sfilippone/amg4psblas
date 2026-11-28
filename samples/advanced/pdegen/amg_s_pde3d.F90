@@ -88,7 +88,7 @@ program amg_s_pde3d
   integer(psb_epk_) :: system_size
 
   ! miscellaneous
-  real(psb_dpk_)    :: t1, t2, tprec, thier, tslv, tsmth, tpgen, tstpm
+  real(psb_dpk_)    :: t1, t2, thier, tslv, tsmth, tpgen, tstpm
 
   ! sparse matrix and preconditioner
   type(psb_sspmat_type) :: a
@@ -491,12 +491,12 @@ program amg_s_pde3d
   end if
 
   call psb_amx(ctxt, thier)
-  call psb_amx(ctxt, tprec)
+  call psb_amx(ctxt, tsmth)
   
   if(iam == psb_root_) then
     write(psb_out_unit, '(" ")')
     write(psb_out_unit, '("Preconditioner:      ", a)')      trim(p_choice%descr)
-    write(psb_out_unit, '("Preconditioner time: ", es12.5)') thier + tprec
+    write(psb_out_unit, '("Preconditioner time: ", es12.5)') thier + tsmth
     write(psb_out_unit, '(" ")')
   end if
 
@@ -527,7 +527,7 @@ program amg_s_pde3d
                         & itmax = s_choice%itmax, iter = iter, err = err, &
                         & itrace = s_choice%itrace, istop = s_choice%istopc)
 
-    case('BICGSTAB', 'BICGSTABL', 'BICG', 'CG', 'CGS', 'FCG', 'GCR', 'RGMRES', 'SSTEPCG', 'SSTEPCG1')
+    case('BICGSTAB', 'BICGSTABL', 'BICG', 'CG', 'CGS', 'FCG', 'GCR', 'RGMRES', 'SSTEPCG')
       call psb_krylov(s_choice%kmethd, a, prec, b, x, s_choice%eps, desc_a, info, &
                         & itmax = s_choice%itmax, iter = iter, err = err, &
                         & itrace = s_choice%itrace, istop = s_choice%istopc, &
@@ -586,8 +586,7 @@ program amg_s_pde3d
     write(psb_out_unit, '("Problem setup time                  : ", es12.5)') tpgen
     
     write(psb_out_unit, '("Krylov method                       : ", a)')      trim(s_choice%kmethd)
-    if((psb_toupper(trim(s_choice%kmethd)) == 'SSTEPCG') .or. &
-      & (psb_toupper(trim(s_choice%kmethd)) == 'SSTEPCG1')) then
+    if((psb_toupper(trim(s_choice%kmethd)) == 'SSTEPCG')) then
       write(psb_out_unit, '("step size s                         : ", i2)')   s_choice%steps
     end if
 
@@ -605,7 +604,7 @@ program amg_s_pde3d
 
     write(psb_out_unit, '("Time to solve system                : ", es12.5)') tslv
     write(psb_out_unit, '("Time per iteration                  : ", es12.5)') tslv/iter
-    write(psb_out_unit, '("Total time                          : ", es12.5)') tslv + tprec + thier
+    write(psb_out_unit, '("Total time                          : ", es12.5)') tslv + tsmth + thier
     write(psb_out_unit, '("Residual 2-norm                     : ", es12.5)') resmx
     write(psb_out_unit, '("Residual inf-norm                   : ", es12.5)') resmxp
     write(psb_out_unit, '("Total memory occupation for X       : ", i16)')    vecsize
