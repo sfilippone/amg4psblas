@@ -505,7 +505,22 @@ contains
 
     ! The workspace is rebuilt with the new format at the next apply
     call sv%free_ws(info)
-    call sv%prec%cnv(info,amold=amold,vmold=vmold,imold=imold)
+    !
+    ! The solver's own matrix, descriptor and vectors are not part of the
+    ! hierarchy: convert them as well, global or local solver (desc_local
+    ! needs IMOLD; objects not built in the global case are left empty)
+    !
+    if (present(amold)) then
+      if (sv%a_local%is_asb()) call sv%a_local%cscnv(info,mold=amold)
+    end if
+    if ((info == psb_success_).and.present(vmold)) then
+      if (allocated(sv%x_local%v)) call sv%x_local%cnv(vmold)
+      if (allocated(sv%z_local%v)) call sv%z_local%cnv(vmold)
+    end if
+    if ((info == psb_success_).and.present(imold)) &
+         & call sv%desc_local%cnv(imold)
+    if (info == psb_success_) &
+         & call sv%prec%cnv(info,amold=amold,vmold=vmold,imold=imold)
 
   end subroutine z_krm_solver_cnv
 
