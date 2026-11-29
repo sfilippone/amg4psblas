@@ -349,8 +349,6 @@ module amg_base_prec_type
   integer(psb_ipk_), parameter, public :: amg_prec_sz_aggr_       = 7
   integer(psb_ipk_), parameter, public :: amg_prec_sz_wrk_        = 8
   integer(psb_ipk_), parameter, public :: amg_prec_sz_array_size_ = 10
-
-
   
   !
   ! Entries in rprcparm: ILU(k,t) threshold, smoothed aggregation omega

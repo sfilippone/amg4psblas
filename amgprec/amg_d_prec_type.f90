@@ -467,17 +467,27 @@ contains
     logical, intent(in), optional :: global
     integer(psb_epk_) :: val    
     integer(psb_ipk_)        :: i
-    type(psb_ctxt_type) :: ctxt 
+    type(psb_ctxt_type) :: ctxt
+    
     logical :: global_
 
-    global_ = .false.
-    if (present(global)) global_ = global
-    ctxt = prec%ctxt
+    if (present(global)) then
+      global_ = global
+    else
+      global_ = .false.
+    end if
     
     val = 0
-    val = val + psb_sizeof_ip + sum(prec%detailed_sizeof(global))
-
-    if (global_) call psb_sum(ctxt,val)
+    val = val + psb_sizeof_ip
+    if (allocated(prec%precv)) then
+      do i=1, size(prec%precv)
+        val = val + prec%precv(i)%sizeof()
+      end do
+    end if
+    if (global_) then
+      ctxt = prec%ctxt
+      call psb_sum(ctxt,val)
+    end if
 
   end function amg_dprec_sizeof
 
@@ -540,13 +550,13 @@ contains
     return
   end subroutine amg_dprec_print_detailed_sizeof
 
- 
   !
   ! Operator complexity: ratio of total number
   ! of nonzeros in the aggregated matrices at the
   ! various level to the nonzeroes at the fine level
   ! (original matrix)
   !
+
   function amg_d_get_compl(prec) result(val)
     implicit none
     class(amg_dprec_type), intent(in) :: prec
