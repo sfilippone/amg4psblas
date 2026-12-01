@@ -160,6 +160,8 @@ available for AMG4PSBLAS either and the operation will be purely on CPU/MPI. See
 
 **Contributors** (_roughly reverse cronological order_):
 
+- Simone     Staccone  
+- Federica   Montesano 
 - Luca       Pepè Sciarria
 - Andrea     Di Iorio
 - Ambra	    Abdullahi Hassan
