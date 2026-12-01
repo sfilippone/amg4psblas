@@ -69,7 +69,6 @@
 
 */
 #include "amg_config.h"
-
 #if defined(PSB_SERIAL_MPI)
 #include "psb_types.h"
 void dMatching(psb_l_t NLVer, psb_l_t NLEdge,
