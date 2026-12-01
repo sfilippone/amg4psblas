@@ -362,7 +362,6 @@ contains
     real(psb_spk_),target                      :: work(:)
     integer(psb_ipk_), intent(out)              :: info
 
-    type(psb_s_vect_type) :: res
     type(psb_s_vect_type), pointer :: current
     integer(psb_ipk_) :: sweeps_post, sweeps_pre
     ! Local variables
@@ -439,7 +438,7 @@ contains
 
   recursive subroutine amg_s_inner_add(p, level, trans, work)
     use psb_base_mod
-    use amg_prec_mod
+    use amg_s_prec_mod
 
     implicit none
 
@@ -449,7 +448,6 @@ contains
     integer(psb_ipk_), intent(in) :: level
     character, intent(in)             :: trans
     real(psb_spk_),target            :: work(:)
-    type(psb_s_vect_type) :: res
     type(psb_s_vect_type), pointer :: current
     integer(psb_ipk_) :: sweeps_post, sweeps_pre
     ! Local variables
@@ -570,7 +568,7 @@ contains
 
   recursive subroutine amg_s_inner_mult(p, level, trans, work)
     use psb_base_mod
-    use amg_prec_mod
+    use amg_s_prec_mod
 
     implicit none
 
@@ -580,7 +578,6 @@ contains
     integer(psb_ipk_), intent(in) :: level
     character, intent(in)             :: trans
     real(psb_spk_),target            :: work(:)
-    type(psb_s_vect_type) :: res
     type(psb_s_vect_type), pointer :: current
     integer(psb_ipk_) :: sweeps_post, sweeps_pre
     ! Local variables
@@ -801,7 +798,7 @@ contains
     
   recursive subroutine amg_s_inner_k_cycle(p, level, trans, work,u)
     use psb_base_mod
-    use amg_prec_mod
+    use amg_s_prec_mod
 
     implicit none
 
@@ -814,7 +811,6 @@ contains
 
 
 
-    type(psb_s_vect_type) :: res
     type(psb_s_vect_type), pointer :: current
     integer(psb_ipk_) :: sweeps_post, sweeps_pre
     ! Local variables
@@ -1008,7 +1004,7 @@ contains
   
   recursive subroutine amg_sinneritkcycle(p, level, trans, work, innersolv)
     use psb_base_mod
-    use amg_prec_mod
+    use amg_s_prec_mod
     use amg_s_inner_mod, amg_protect_name => amg_smlprec_aply
 
     implicit none
@@ -1301,7 +1297,6 @@ contains
     real(psb_spk_),target                      :: work(:)
     integer(psb_ipk_), intent(out)              :: info
 
-    type(psb_s_vect_type) :: res
     type(psb_s_vect_type), pointer :: current
     integer(psb_ipk_) :: sweeps_post, sweeps_pre
     ! Local variables
@@ -1374,7 +1369,7 @@ contains
 
   recursive subroutine amg_s_inner_add(p, mlwrk, level, trans, work)
     use psb_base_mod
-    use amg_prec_mod
+    use amg_s_prec_mod
 
     implicit none
 
@@ -1385,7 +1380,6 @@ contains
     integer(psb_ipk_), intent(in) :: level
     character, intent(in)             :: trans
     real(psb_spk_),target            :: work(:)
-    type(psb_s_vect_type) :: res
     type(psb_s_vect_type), pointer :: current
     integer(psb_ipk_) :: sweeps_post, sweeps_pre
     ! Local variables
@@ -1479,7 +1473,7 @@ contains
 
   recursive subroutine amg_s_inner_mult(p, mlwrk, level, trans, work)
     use psb_base_mod
-    use amg_prec_mod
+    use amg_s_prec_mod
 
     implicit none
 
@@ -1490,7 +1484,6 @@ contains
     integer(psb_ipk_), intent(in) :: level
     character, intent(in)             :: trans
     real(psb_spk_),target            :: work(:)
-    type(psb_s_vect_type) :: res
     type(psb_s_vect_type), pointer :: current
     integer(psb_ipk_) :: sweeps_post, sweeps_pre
     ! Local variables
