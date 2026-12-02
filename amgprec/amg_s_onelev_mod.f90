@@ -171,7 +171,7 @@ module amg_s_onelev_mod
     class(amg_s_base_aggregator_type), allocatable :: aggr
     type(amg_sml_parms)              :: parms
     type(psb_sspmat_type)            :: ac
-    integer(psb_ipk_)                :: ac_nz_loc
+    integer(psb_ipk_)                :: ac_nz_loc, ac_nz_min, ac_nz_max, ac_nz_avg
     integer(psb_lpk_)                :: ac_nz_tot
     type(psb_desc_type)              :: desc_ac
     type(psb_sspmat_type), pointer   :: base_a    => null()
