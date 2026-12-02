@@ -299,8 +299,8 @@ module amg_base_prec_type
   !
   integer(psb_ipk_), parameter :: amg_no_filter_mat_   = 0
   integer(psb_ipk_), parameter :: amg_filter_mat_      = 1
-  integer(psb_ipk_), parameter :: amg_filter_prow_mat_ = 2
-  integer(psb_ipk_), parameter :: amg_max_filter_mat_  = amg_filter_prow_mat_
+  integer(psb_ipk_), parameter :: amg_filter_m_mat_    = 2
+  integer(psb_ipk_), parameter :: amg_max_filter_mat_  = amg_filter_m_mat_
   !
   ! Legal values for entry: amg_aggr_ord_
   !
@@ -395,7 +395,7 @@ module amg_base_prec_type
        &  'l1-smoothed   ','min energy    ','bizr. smoothed'/)
   character(len=15), parameter, private :: &
        &  aggr_filters(0:2)=(/'no filtering  ','filtering     ',&
-       &  'filtering rsum'/)
+       &  'filtering mmat'/)
   character(len=15), parameter, private :: &
        &  matrix_names(0:1)=(/'distributed   ','replicated    '/)
   character(len=18), parameter, private :: &
@@ -606,8 +606,8 @@ contains
       val = amg_eig_est_
     case('FILTER')
       val = amg_filter_mat_
-    case('FILTERROWSUM')
-      val = amg_filter_prow_mat_
+    case('FILTER_M_MAT')
+      val = amg_filter_m_mat_
     case('NOFILTER','NO_FILTER')
       val = amg_no_filter_mat_
     case('OUTER_SWEEPS')
