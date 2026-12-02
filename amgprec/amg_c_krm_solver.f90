@@ -484,7 +484,9 @@ contains
     end if
     write(iout_,*) trim(prefix_), '    method: ',sv%method
     write(iout_,*) trim(prefix_), '     kprec: ',sv%kprec
-    call sv%prec%descr(info,iout_,prefix='KRM : '//prefix_)
+    ! Printed by one process only (inside the description of the hierarchy):
+    ! root=-1, no collective operations in the inner description
+    call sv%prec%descr(info,iout_,root=-1_psb_ipk_,prefix='KRM : '//prefix_)
     write(iout_,*) trim(prefix_), '     itmax: ',sv%itmax
     write(iout_,*) trim(prefix_), '       eps: ',sv%eps
 

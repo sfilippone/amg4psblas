@@ -57,6 +57,9 @@
 !  root    -  integer, input, optional.
 !             The id of the process printing the message; -1 acts as a wildcard.
 !             Default is psb_root_
+!             With -1 the call is not collective (e.g. from the description
+!             of a coarse-level solver, printed by one process only): no
+!             global reductions, the base matrix sizes are the local ones.
 !
 !
 !
@@ -88,6 +91,7 @@ subroutine amg_dfile_prec_descr(prec,info,iout,root, verbosity,prefix)
   logical             :: is_symgs
   character(len=20), parameter :: name='amg_file_prec_descr'
   integer(psb_ipk_)  :: iout_, root_, verbosity_
+  logical            :: collective
   integer(psb_lpk_)  :: gl_nrows,gl_ncols,gl_nzeros
   character(1024)    :: prefix_
 
@@ -120,15 +124,18 @@ subroutine amg_dfile_prec_descr(prec,info,iout,root, verbosity,prefix)
     else
       root_ = psb_root_
     end if
+    collective = (root_ /= -1)
     if (root_ == -1) root_ = me
 
     if (verbosity_ >=0) then 
       gl_nrows = prec%precv(1)%base_a%get_nrows()
       gl_ncols = prec%precv(1)%base_a%get_ncols()
       gl_nzeros = prec%precv(1)%base_a%get_nzeros()
-      call psb_sum(ctxt,gl_nrows)
-      call psb_sum(ctxt,gl_ncols)
-      call psb_sum(ctxt,gl_nzeros)
+      if (collective) then
+        call psb_sum(ctxt,gl_nrows)
+        call psb_sum(ctxt,gl_ncols)
+        call psb_sum(ctxt,gl_nzeros)
+      end if
       !
       ! The preconditioner description is printed by processor psb_root_.
       ! This agrees with the fact that all the parameters defining the
