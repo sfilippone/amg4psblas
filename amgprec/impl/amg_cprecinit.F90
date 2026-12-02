@@ -242,6 +242,11 @@ subroutine amg_cprecinit(ctxt,prec,ptype,info)
          &': Warning: Unknown preconditioner type request "',ptype,'"'
     info = psb_err_pivot_too_small_
   end select
+  !
+  ! The number of levels is used by get_nlevs (e.g. in hierarchy_build):
+  ! set it for every preconditioner type, not only for ML
+  !
+  if (info == psb_success_) call prec%set_nlevs(nlev_)
 
   call psb_erractionrestore(err_act)
   return
