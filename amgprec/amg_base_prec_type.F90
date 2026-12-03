@@ -604,7 +604,7 @@ contains
       val = amg_user_choice_
     case('EIG_EST')
       val = amg_eig_est_
-    case('FILTER')
+    case('FILTER','FILTER_MAT')
       val = amg_filter_mat_
     case('FILTER_M_MAT')
       val = amg_filter_m_mat_
