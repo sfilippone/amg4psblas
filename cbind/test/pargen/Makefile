@@ -33,11 +33,6 @@ amgec: amgec.o
 
 	/bin/mv amgec $(EXEDIR)
 
-.f90.o:
-	$(MPFC) $(F90COPT) $(FINCLUDES) $(FDEFINES) -c $<
-.c.o:
-	$(MPCC) $(CCOPT) $(CINCLUDES) $(CDEFINES) -c $<
-
 
 clean: 
 	/bin/rm -f amgec.o  $(EXEDIR)/amgec
