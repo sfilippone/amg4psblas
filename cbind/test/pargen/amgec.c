@@ -260,7 +260,7 @@ int main(int argc, char *argv[])
   psb_i_t idim,info,istop,itmax,itrace,irst,iter,ret;
   amg_c_dprec *ph;
   psb_c_dspmat *ah;
-  psb_c_dvector *bh, *xh, *rh; 
+  psb_c_dvector *bh, *xh, *rh, *s1, *s2; 
   psb_i_t nb,nlr, nl;
   psb_l_t i,ng, *vl, k;
   double t1,t2,eps,err;
@@ -327,6 +327,8 @@ int main(int argc, char *argv[])
   xh  = psb_c_new_dvector();
   rh  = psb_c_new_dvector();
   ah  = psb_c_new_dspmat();
+  s1  = psb_c_new_dvector();
+  s2  = psb_c_new_dvector();
   //fprintf(stderr,"From psb_c_new_dspmat: %p\n",ah); 
 
   /* Allocate mem space for sparse matrix and vectors */ 
@@ -386,7 +388,7 @@ int main(int argc, char *argv[])
   options.istop  = istop;
   psb_c_seterraction_ret();
   t1=psb_c_wtime();
-  ret=amg_c_dkrylov(methd,ah,ph,bh,xh,cdh,&options); 
+  ret=amg_c_dkrylov(methd,ah,ph,bh,xh,cdh,s1,s2,&options); 
   t2=psb_c_wtime();
   iter = options.iter;
   err  = options.err;
