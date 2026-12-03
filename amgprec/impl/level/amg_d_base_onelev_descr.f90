@@ -127,8 +127,8 @@ subroutine amg_d_base_onelev_descr(lv,il,nl,ilmin,info,iout,verbosity,prefix)
                & '  max:', lv%ac_nz_max, &
                & '  avg:', lv%ac_nz_avg
           
-          write(iout_,'(a,1x,2(a,1x,i10))') trim(prefix_),&
-               & '     Local  matrix sizes: min:', lv%linmap%nagmin, &
+          write(iout_,'(a,1x,3(a,1x,i10))') trim(prefix_),&
+               & '     Local  matrix  sizes: min:', lv%linmap%nagmin, &
                & '  max:', lv%linmap%nagmax,&
                & '  avg:', int(lv%linmap%nagavg)
         end if
