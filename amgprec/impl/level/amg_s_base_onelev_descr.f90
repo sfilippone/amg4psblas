@@ -121,7 +121,12 @@ subroutine amg_s_base_onelev_descr(lv,il,nl,ilmin,info,iout,verbosity,prefix)
         if (verbosity_>0) then
           write(iout_,*) trim(prefix_), '          Local matrix sizes: ', &
                &  lv%linmap%naggr(:)
-        else 
+        else
+          write(iout_,'(a,1x,3(a,1x,i12))') trim(prefix_),&
+               & '     Local  matrix nzeros: min:', lv%ac_nz_min, &
+               & '         max:', lv%ac_nz_max, &
+               & '         avg:', lv%ac_nz_avg
+          
           write(iout_,'(a,1x,2(a,1x,i12))') trim(prefix_),&
                & '     Local  matrix sizes: min:', &
                & lv%linmap%nagmin,'         max:', lv%linmap%nagmax
