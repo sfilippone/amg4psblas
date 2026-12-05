@@ -130,14 +130,13 @@ contains
                  &  lv%linmap%naggr(:)
           else
             write(iout_,'(a,1x,3(a,1x,i10))') trim(prefix_),&
-                 & '     Local  matrix nzeros: min:', lv%ac_nz_min, &
-                 & '  max:', lv%ac_nz_max, &
-                 & '  avg:', lv%ac_nz_avg
-
-            write(iout_,'(a,1x,3(a,1x,i10))') trim(prefix_),&
                  & '     Local  matrix  sizes: min:', lv%linmap%nagmin, &
                  & '  max:', lv%linmap%nagmax,&
                  & '  avg:', int(lv%linmap%nagavg)
+            write(iout_,'(a,1x,3(a,1x,i10))') trim(prefix_),&
+                 & '     Local  matrix nzeros: min:', lv%ac_nz_min, &
+                 & '  max:', lv%ac_nz_max, &
+                 & '  avg:', lv%ac_nz_avg
           end if
           write(iout_,'(a,1x,a,1x,f14.2)') trim(prefix_),&
                & '          Aggregation   ratio: ', &
