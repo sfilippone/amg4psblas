@@ -130,7 +130,9 @@ module amg_z_prec_type
     procedure, pass(prec) :: set_nlevs  => amg_z_set_nlevs
     procedure, pass(prec) :: get_nlevs  => amg_z_get_nlevs
     procedure, pass(prec) :: get_nzeros => amg_z_get_nzeros
-    procedure, pass(prec) :: sizeof     => amg_zprec_sizeof
+    procedure, pass(prec) :: sizeof                 => amg_zprec_sizeof
+    procedure, pass(prec) :: detailed_sizeof        => amg_zprec_detailed_sizeof
+    procedure, pass(prec) :: print_detailed_sizeof  => amg_zprec_print_detailed_sizeof
 
     procedure, pass(prec) :: cseti  => amg_zcprecseti
     procedure, pass(prec) :: csetc  => amg_zcprecsetc
@@ -197,6 +199,10 @@ module amg_z_prec_type
 
   interface amg_sizeof
     module procedure amg_zprec_sizeof
+  end interface
+  
+  interface amg_detailed_sizeof
+    module procedure amg_zprec_detailed_sizeof
   end interface
 
   interface amg_precapply
@@ -430,7 +436,7 @@ contains
     if(present(ilev)) ilev_ = ilev
 
     if(allocated(prec%precv)) then
-      if((1 <= ilev_) .and. (ilev_ <= size(prec%precv))) then
+      if((1 <= ilev_) .and. (ilev_ <= prec%get_nlevs())) then
         if(allocated(prec%precv(ilev_)%sm)) then
           val => prec%precv(ilev_)%sm
         end if
@@ -454,7 +460,7 @@ contains
     if(present(ilev)) ilev_ = ilev
 
     if(allocated(prec%precv)) then
-      if((1<=ilev_) .and. (ilev_ <= size(prec%precv))) then
+      if((1<=ilev_) .and. (ilev_ <= prec%get_nlevs())) then
         if(allocated(prec%precv(ilev_)%sm)) then
           if(allocated(prec%precv(ilev_)%sm%sv)) then
             val => prec%precv(ilev_)%sm%sv
@@ -501,7 +507,7 @@ contains
 
     val = 0
     if(allocated(prec%precv)) then
-      do i = 1, size(prec%precv)
+      do i = 1, prec%get_nlevs()
         val = val + prec%precv(i)%get_nzeros()
       end do
     end if
@@ -524,7 +530,7 @@ contains
     val = 0
     val = val + psb_sizeof_ip
     if(allocated(prec%precv)) then
-      do i = 1, size(prec%precv)
+      do i = 1, prec%get_nlevs()
         val = val + prec%precv(i)%sizeof()
       end do
     end if
@@ -533,6 +539,66 @@ contains
       call psb_sum(ctxt, val)
     end if
   end function amg_zprec_sizeof
+
+  function amg_zprec_detailed_sizeof(prec, global) result(val)
+    implicit none
+    !....Parameters...
+    class(amg_zprec_type), intent(in) :: prec
+    logical, intent(in), optional :: global
+
+    integer(psb_epk_)   :: val(amg_prec_sz_array_size_)
+    integer(psb_ipk_)   :: i
+    type(psb_ctxt_type) :: ctxt
+    logical             :: global_
+
+    global_ = .false.
+    if (present(global)) global_ = global
+    ctxt = prec%ctxt
+
+    val = 0
+    if(allocated(prec%precv)) then
+      do i = 1, size(prec%precv)
+        val = val + prec%precv(i)%detailed_sizeof()
+      end do
+    end if
+    if(global_) call psb_sum(ctxt, val)
+    return
+  end function amg_zprec_detailed_sizeof
+
+  subroutine amg_zprec_print_detailed_sizeof(prec, global, unit)
+    implicit none
+    !....Parameters...
+    class(amg_zprec_type), intent(in) :: prec
+    logical, intent(in), optional :: global
+    integer, optional             :: unit
+
+    integer(psb_epk_)   :: val(amg_prec_sz_array_size_)
+    type(psb_ctxt_type) :: ctxt    
+    integer(psb_ipk_)   :: iam, np
+    integer(psb_ipk_)   :: unit_
+    logical             :: global_
+
+    global_ = .false.
+    if(present(global)) global_ = global
+    ctxt = prec%ctxt
+    unit_ = psb_out_unit
+    if(present(unit)) unit_ = unit
+    call psb_info(ctxt, iam, np)
+
+    val = prec%detailed_sizeof(global_)
+    if((.not. global_) .or. (iam == psb_root_)) then
+      write(unit_,*) iam,'   PREC            AC: ', val(amg_prec_sz_ac_)
+      write(unit_,*) iam,'   PREC       DESC_AC: ', val(amg_prec_sz_desc_ac_)
+      write(unit_,*) iam,'   PREC        LINMAP: ', val(amg_prec_sz_linmap_)
+      write(unit_,*) iam,'   PREC            SM: ', val(amg_prec_sz_sm_)
+      write(unit_,*) iam,'   PREC           SM2: ', val(amg_prec_sz_sm2_)
+      write(unit_,*) iam,'   PREC         TPROL: ', val(amg_prec_sz_tprol_)
+      write(unit_,*) iam,'   PREC          AGGR: ', val(amg_prec_sz_aggr_)
+      write(unit_,*) iam,'   PREC           WRK: ', val(amg_prec_sz_wrk_)
+      write(unit_,*) iam,'   PREC         Total: ', sum(val)
+    end if
+    return
+  end subroutine amg_zprec_print_detailed_sizeof
 
   !
   ! Operator complexity: ratio of total number
@@ -674,7 +740,7 @@ contains
 
     me = -1
     if(allocated(prec%precv)) then
-      do i = 1, size(prec%precv)
+      do i = 1, prec%get_nlevs()
         call prec%precv(i)%free(info)
         if(psb_errstatus_fatal()) then
           info = psb_err_internal_error_
@@ -1031,7 +1097,8 @@ contains
           if(ln >= 1) call prec%precv(1)%clone(pout%precv(1), info)
 
           do lev = 2, ln
-            if(info /= psb_success_) write(0, *) 'Inner_clone must be checked and reimplemented! '
+            if(info /= psb_success_) exit
+            !!$ write(0, *) 'Inner_clone must be checked and reimplemented! '
             call prec%precv(lev)%clone(pout%precv(lev), info)
             if(info == psb_success_) then
               pout%precv(lev)%base_a          => pout%precv(lev)%ac

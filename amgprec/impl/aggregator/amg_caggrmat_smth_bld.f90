@@ -193,7 +193,8 @@ subroutine amg_caggrmat_smth_bld(dol1smoothing,a,desc_a,ilaggr,nlaggr,&
 
   naggrm1 = sum(nlaggr(1:me))
   naggrp1 = sum(nlaggr(1:me+1))
-  filter_mat = (parms%aggr_filter == amg_filter_mat_).or.(parms%aggr_filter == amg_filter_prow_mat_)
+  filter_mat = (parms%aggr_filter == amg_filter_mat_) &
+       & .or.(parms%aggr_filter == amg_filter_m_mat_)
 
   !
   ! naggr: number of local aggregates
@@ -259,12 +260,12 @@ subroutine amg_caggrmat_smth_bld(dol1smoothing,a,desc_a,ilaggr,nlaggr,&
         ! if (.not.do_l1correction) 
         write(0,*) 'Wrong input: we need the diagonal!!!!', i
       else if (parms%aggr_filter == amg_filter_mat_) then
-        ! We perform filtering in the standard way assuming that A is an M-matrix
-        acsrf%val(jd)=acsrf%val(jd)-tmp
-      else if (parms%aggr_filter == amg_filter_prow_mat_) then
-        ! We are probably doing l1-correction, hence we want to preserve the
-        ! row sum of the matrix: note the change in sign
+        ! We want to preserve the row sum of the matrix,
+        ! hence the sign
         acsrf%val(jd)=acsrf%val(jd)+tmp
+      else if (parms%aggr_filter == amg_filter_m_mat_) then
+        ! We perform filtering assuming that A is an M-matrix
+        acsrf%val(jd)=acsrf%val(jd)-tmp
       end if
     enddo
     !$OMP end parallel do 
@@ -283,7 +284,7 @@ subroutine amg_caggrmat_smth_bld(dol1smoothing,a,desc_a,ilaggr,nlaggr,&
   !$OMP end parallel do 
   if (parms%aggr_omega_alg == amg_eig_est_) then 
 
-    if ( (parms%aggr_filter == amg_filter_prow_mat_).and.(do_l1correction) ) then
+    if ( (parms%aggr_filter == amg_filter_mat_).and.(do_l1correction) ) then
       ! For l1-Jacobi this can be estimated with 1:
       ! this makes sense only if we are preserving the row-sum!
       parms%aggr_omega_val = done
