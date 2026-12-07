@@ -92,11 +92,11 @@ program amg_d_pde3d_sstepbatch
   integer(psb_epk_) :: system_size
 
   ! miscellaneous
-  real(psb_dpk_)    :: t1, t2, tprec, thier, tsmth, tpgen, tstpm
+  real(psb_dpk_)    :: t1, t2, thier, tsmth, tpgen, tstpm
   real(psb_dpk_), allocatable     :: tslv(:, :, :)
   integer(psb_ipk_), allocatable  :: sValues(:)
   character(len=3), allocatable   :: Gsolvers(:)
-  integer(psb_ipk_) :: indS, indG
+  integer(psb_ipk_) :: indS, indG, indR, numR
 
   ! sparse matrix and preconditioner
   type(psb_dspmat_type) :: a
@@ -172,6 +172,7 @@ program amg_d_pde3d_sstepbatch
     integer(psb_ipk_) :: aggr_size    ! Requested size of the aggregates for MATCHBOXP
     character(len=32) :: aggr_ord     ! ordering for aggregation: NATURAL, DEGREE
     character(len=32) :: aggr_filter  ! filtering: FILTER, NO_FILTER
+    integer(psb_ipk_) :: csize        ! minimum size of coarsest matrix
     integer(psb_ipk_) :: csizepp      ! minimum size of coarsest matrix per process
     real(psb_dpk_)    :: mncrratio    ! minimum aggregation ratio
     integer(psb_ipk_)           :: thrvsz       ! size of threshold vector
@@ -384,6 +385,8 @@ program amg_d_pde3d_sstepbatch
       ! multilevel preconditioner
       call prec%set('ml_cycle',         p_choice%mlcycle,       info)
       call prec%set('outer_sweeps',     p_choice%outer_sweeps,  info)
+      if (p_choice%csize > 0) &
+        & call prec%set('min_coarse_size',              p_choice%csize,     info)
       if (p_choice%csizepp > 0) &
         & call prec%set('min_coarse_size_per_process',  p_choice%csizepp,   info)
       if (p_choice%mncrratio > 1) &
@@ -393,7 +396,7 @@ program amg_d_pde3d_sstepbatch
       if (p_choice%athres  >= dzero) &
         & call prec%set('aggr_thresh',                  p_choice%athres,    info)
       if (p_choice%thrvsz > 0) then
-        do k = 1, min(p_choice%thrvsz, size(prec%precv) - 1)
+        do k = 1, min(p_choice%thrvsz, prec%get_nlevs() - 1)
           call prec%set('aggr_thresh',                    p_choice%athresv(k),  info, ilev = (k+1))
         end do
       end if
@@ -594,7 +597,7 @@ program amg_d_pde3d_sstepbatch
 
   call psb_barrier(ctxt)
   t1 = psb_wtime()
-  call prec%smoothers_build(a, desc_a, info)
+  call prec%smoothers_build(a, desc_a, info, amold=amold, vmold=vmold, imold=imold)
   tsmth = psb_wtime() - t1
   if (info /= psb_success_) then
     call psb_errpush(psb_err_from_subroutine_, name, a_err = 'amg_smoothers_bld')
@@ -602,12 +605,12 @@ program amg_d_pde3d_sstepbatch
   end if
 
   call psb_amx(ctxt, thier)
-  call psb_amx(ctxt, tprec)
+  call psb_amx(ctxt, tsmth)
   
   if(iam == psb_root_) then
     write(psb_out_unit, '(" ")')
     write(psb_out_unit, '("Preconditioner:      ", a)')      trim(p_choice%descr)
-    write(psb_out_unit, '("Preconditioner time: ", es12.5)') thier + tprec
+    write(psb_out_unit, '("Preconditioner time: ", es12.5)') thier + tsmth
     write(psb_out_unit, '(" ")')
   end if
 
@@ -634,8 +637,9 @@ program amg_d_pde3d_sstepbatch
   sValues = [1, 4, 6, 8, 10]   ! 1 is a placeholder for CG method
   allocate(Gsolvers(1))
   Gsolvers = ['LCC'] !, 'LLU', 'FGS' 
+  numR = 5
 
-  allocate(tslv(size(sValues), size(Gsolvers), 2))
+  allocate(tslv(size(sValues), size(Gsolvers), numR))
   tslv = dzero
   allocate(iter(size(sValues), size(Gsolvers)))
   iter = dzero
@@ -645,44 +649,49 @@ program amg_d_pde3d_sstepbatch
   call psb_geasb(b_copy, desc_a, info, mold = vmold)
   call psb_geasb(x_copy, desc_a, info, mold = vmold)
 
-  call psb_geaxpby(done, b, dzero, b_copy, desc_a, info)
-  call psb_geaxpby(done, x, dzero, x_copy, desc_a, info)
-  t1 = psb_wtime()
-  call psb_krylov('CG', a, prec, b_copy, x_copy, s_choice%eps, desc_a, info, &
-                  & itmax = s_choice%itmax, iter = iter(1, 1), err = err, &
-                  & itrace = s_choice%itrace, istop = s_choice%istopc, &
-                  & irst = s_choice%irst)
-  call psb_barrier(ctxt)
-  tslv(1, 1, 1) = psb_wtime() - t1;
-  call psb_amx(ctxt, tslv(1, 1, 1))
+  do indR = 1, numR
+    call psb_geaxpby(done, b, dzero, b_copy, desc_a, info)
+    call psb_geaxpby(done, x, dzero, x_copy, desc_a, info)
+
+    t1 = psb_wtime()
+    call psb_krylov('CG', a, prec, b_copy, x_copy, s_choice%eps, desc_a, info, &
+                    & itmax = s_choice%itmax, iter = iter(1, 1), err = err, &
+                    & itrace = s_choice%itrace, istop = s_choice%istopc, &
+                    & irst = s_choice%irst)
+    call psb_barrier(ctxt)
+    tslv(1, 1, indR) = psb_wtime() - t1;
+    call psb_amx(ctxt, tslv(1, 1, indR))
+  end do
 
   do indS = 2, size(sValues)
     do indG = 1, size(Gsolvers)
-      call psb_geaxpby(done, b, dzero, b_copy, desc_a, info)
-      call psb_geaxpby(done, x, dzero, x_copy, desc_a, info)
-      t1 = psb_wtime()
-      call psb_krylov('SSTEPCG', a, prec, b_copy, x_copy, s_choice%eps, desc_a, info, &
-                      & itmax = s_choice%itmax, iter = iter(indS, indG), err = err, &
-                      & itrace = s_choice%itrace, istop = s_choice%istopc, &
-                      & irst = s_choice%irst, steps = sValues(indS), &
-                      & base_type = s_choice%base_type, eigext = eigext, &
-                      & Gram_solver = Gsolvers(indG), alg_version = 1)
-      call psb_barrier(ctxt)
-      tslv(indS, indG, 1) = psb_wtime() - t1;
-      call psb_amx(ctxt, tslv(indS, indG, 1))
+      do indR = 1, numR
+        ! call psb_geaxpby(done, b, dzero, b_copy, desc_a, info)
+        ! call psb_geaxpby(done, x, dzero, x_copy, desc_a, info)
+        ! t1 = psb_wtime()
+        ! call psb_krylov('SSTEPCG', a, prec, b_copy, x_copy, s_choice%eps, desc_a, info, &
+        !                 & itmax = s_choice%itmax, iter = iter(indS, indG), err = err, &
+        !                 & itrace = s_choice%itrace, istop = s_choice%istopc, &
+        !                 & irst = s_choice%irst, steps = sValues(indS), &
+        !                 & base_type = s_choice%base_type, eigext = eigext, &
+        !                 & Gram_solver = Gsolvers(indG), alg_version = 1)
+        ! call psb_barrier(ctxt)
+        ! tslv(indS, indG, 1) = psb_wtime() - t1;
+        ! call psb_amx(ctxt, tslv(indS, indG, 1))
 
-      call psb_geaxpby(done, b, dzero, b_copy, desc_a, info)
-      call psb_geaxpby(done, x, dzero, x_copy, desc_a, info)
-      t1 = psb_wtime()
-      call psb_krylov('SSTEPCG', a, prec, b_copy, x_copy, s_choice%eps, desc_a, info, &
-                      & itmax = s_choice%itmax, iter = iter(indS, indG), err = err, &
-                      & itrace = s_choice%itrace, istop = s_choice%istopc, &
-                      & irst = s_choice%irst, steps = sValues(indS), &
-                      & base_type = s_choice%base_type, eigext = eigext, &
-                      & Gram_solver = Gsolvers(indG), alg_version = 2)
-      call psb_barrier(ctxt)
-      tslv(indS, indG, 2) = psb_wtime() - t1;
-      call psb_amx(ctxt, tslv(indS, indG, 2))
+        call psb_geaxpby(done, b, dzero, b_copy, desc_a, info)
+        call psb_geaxpby(done, x, dzero, x_copy, desc_a, info)
+        t1 = psb_wtime()
+        call psb_krylov('SSTEPCG', a, prec, b_copy, x_copy, s_choice%eps, desc_a, info, &
+                        & itmax = s_choice%itmax, iter = iter(indS, indG), err = err, &
+                        & itrace = s_choice%itrace, istop = s_choice%istopc, &
+                        & irst = s_choice%irst, steps = sValues(indS), &
+                        & base_type = s_choice%base_type, eigext = eigext, &
+                        & Gram_solver = Gsolvers(indG), alg_version = 2)
+        ! call psb_barrier(ctxt)
+        tslv(indS, indG, indR) = psb_wtime() - t1;
+        call psb_amx(ctxt, tslv(indS, indG, indR))
+      end do
     end do
   end do
 
@@ -713,6 +722,8 @@ program amg_d_pde3d_sstepbatch
 
   system_size = desc_a%get_global_rows()
   call prec%descr(info, iout = psb_out_unit)
+  call desc_a%print_detailed_sizeof(global = .true.)
+  call prec%print_detailed_sizeof(global = .true.)
   if (iam == psb_root_) then
     write(psb_out_unit, '("Computed solution on ", i8, " process(es)")')     np
     write(psb_out_unit, '("Number of threads                   : ", i12)')    nth
@@ -731,24 +742,24 @@ program amg_d_pde3d_sstepbatch
 
     write(psb_out_unit, '("Solving with CG")')
     write(psb_out_unit, '("    Iterations to convergence           : ", i12)')    iter(1, 1)
-    write(psb_out_unit, '("    Time to solve system                : ", es12.5)') tslv(1, 1, 1)
-    write(psb_out_unit, '("    Time per iteration                  : ", es12.5)') tslv(1, 1, 1) / iter(1, 1)
-    write(psb_out_unit, '("    Total time                          : ", es12.5)') tslv(1, 1, 1) + tprec + thier
+    write(psb_out_unit, '("    Time to solve system                : ", *(es12.5, 1x))') tslv(1, 1, :)
+    write(psb_out_unit, '("    Time per iteration                  : ", *(es12.5, 1x))') tslv(1, 1, :) / iter(1, 1)
+    write(psb_out_unit, '("    Total time                          : ", *(es12.5, 1x))') tslv(1, 1, :) + tsmth + thier
 
     do indS = 2, size(sValues)
       do indG = 1, size(Gsolvers)
-        write(psb_out_unit, '("Solving with sStepC(", i2, ") and Gram solver = ", a)')    sValues(indS), Gsolvers(indG)
-        write(psb_out_unit, '("    Iterations to convergence           : ", i12)')    iter(indS, indG)
-        write(psb_out_unit, '("    Time to solve system                : ", es12.5)') tslv(indS, indG, 1)
-        write(psb_out_unit, '("    Time per iteration                  : ", es12.5)') tslv(indS, indG, 1) / iter(indS, indG)
-        write(psb_out_unit, '("    Total time                          : ", es12.5)') tslv(indS, indG, 1) + tprec + thier
+        ! write(psb_out_unit, '("Solving with sStepC(", i2, ") and Gram solver = ", a)')    sValues(indS), Gsolvers(indG)
+        ! write(psb_out_unit, '("    Iterations to convergence           : ", i12)')    iter(indS, indG)
+        ! write(psb_out_unit, '("    Time to solve system                : ", es12.5)') tslv(indS, indG, 1)
+        ! write(psb_out_unit, '("    Time per iteration                  : ", es12.5)') tslv(indS, indG, 1) / iter(indS, indG)
+        ! write(psb_out_unit, '("    Total time                          : ", es12.5)') tslv(indS, indG, 1) + tsmth + thier
 
         
         write(psb_out_unit, '("Solving with sStepCv2(", i2, ") and Gram solver = ", a)')    sValues(indS), Gsolvers(indG)
         write(psb_out_unit, '("    Iterations to convergence           : ", i12)')    iter(indS, indG)
-        write(psb_out_unit, '("    Time to solve system                : ", es12.5)') tslv(indS, indG, 2)
-        write(psb_out_unit, '("    Time per iteration                  : ", es12.5)') tslv(indS, indG, 2) / iter(indS, indG)
-        write(psb_out_unit, '("    Total time                          : ", es12.5)') tslv(indS, indG, 2) + tprec + thier
+        write(psb_out_unit, '("    Time to solve system                : ", *(es12.5, 1x))') tslv(indS, indG, :)
+        write(psb_out_unit, '("    Time per iteration                  : ", *(es12.5, 1x))') tslv(indS, indG, :) / iter(indS, indG)
+        write(psb_out_unit, '("    Total time                          : ", *(es12.5, 1x))') tslv(indS, indG, :) + tsmth + thier
       end do
     end do
 
@@ -881,7 +892,8 @@ contains
       call read_data(prec%mlcycle, inp_unit)      ! AMG cycle type
       call read_data(prec%outer_sweeps, inp_unit) ! number of 1lev/outer sweeps
       call read_data(prec%maxlevs, inp_unit)      ! max number of levels in AMG prec
-      call read_data(prec%csizepp, inp_unit)      ! min size coarsest mat
+      call read_data(prec%csize, inp_unit)        ! min size coarsest mat
+      call read_data(prec%csizepp, inp_unit)      ! min size per process coarsest mat
       
       ! aggregation
       call read_data(prec%aggr_prol, inp_unit)    ! aggregation type
@@ -990,6 +1002,7 @@ contains
     call psb_bcast(ctxt, prec%mlcycle)
     call psb_bcast(ctxt, prec%outer_sweeps)
     call psb_bcast(ctxt, prec%maxlevs)
+    call psb_bcast(ctxt, prec%csize)
     call psb_bcast(ctxt, prec%csizepp)
 
     call psb_bcast(ctxt, prec%aggr_prol)
