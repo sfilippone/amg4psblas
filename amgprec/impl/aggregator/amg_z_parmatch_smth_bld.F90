@@ -194,7 +194,8 @@ subroutine amg_z_parmatch_smth_bld(dol1smoothing,ag,a,desc_a,ilaggr,nlaggr,&
   ntaggr = sum(nlaggr)
   naggrm1 = sum(nlaggr(1:me))
   naggrp1 = sum(nlaggr(1:me+1))
-  filter_mat = (parms%aggr_filter == amg_filter_mat_)
+  filter_mat = (parms%aggr_filter == amg_filter_mat_) &
+       & .or.(parms%aggr_filter == amg_filter_m_mat_)
 
   !
   ! naggr: number of local aggregates
@@ -260,9 +261,15 @@ subroutine amg_z_parmatch_smth_bld(dol1smoothing,ag,a,desc_a,ilaggr,nlaggr,&
         endif
 
       enddo
-      if (jd == -1) then
-        write(0,*) name,': Warning: there is no diagonal element', i
-      else
+      if (jd == -1) then 
+        ! if (.not.do_l1correction) 
+        write(0,*) 'Wrong input: we need the diagonal!!!!', i
+      else if (parms%aggr_filter == amg_filter_mat_) then
+        ! We want to preserve the row sum of the matrix,
+        ! hence the sign
+        acsrf%val(jd)=acsrf%val(jd)+tmp
+      else if (parms%aggr_filter == amg_filter_m_mat_) then
+        ! We perform filtering assuming that A is an M-matrix
         acsrf%val(jd)=acsrf%val(jd)-tmp
       end if
     enddo
@@ -282,8 +289,9 @@ subroutine amg_z_parmatch_smth_bld(dol1smoothing,ag,a,desc_a,ilaggr,nlaggr,&
 
   if (parms%aggr_omega_alg == amg_eig_est_) then
 
-    if (do_l1correction) then
-      ! For l1-Jacobi this can be estimated with 1
+    if ( (parms%aggr_filter == amg_filter_mat_).and.(do_l1correction) ) then
+      ! For l1-Jacobi this can be estimated with 1:
+      ! this makes sense only if we are preserving the row-sum!
       parms%aggr_omega_val = done
     else if (parms%aggr_eig == amg_max_norm_) then
       allocate(arwsum(nrow))

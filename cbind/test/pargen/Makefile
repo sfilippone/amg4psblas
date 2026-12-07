@@ -38,11 +38,6 @@ amgecgpu: amgecgpu.o
 	  $(UMFLIBS) $(PSBLDLIBS) $(AMGLDLIBS) $(PSBGPULDLIBS) $(LDLIBS) -lm -lgfortran -fopenmp
 	/bin/mv amgecgpu $(EXEDIR)
 
-.f90.o:
-	$(MPFC) $(F90COPT) $(FINCLUDES) $(FDEFINES) -c $<
-.c.o:
-	$(MPCC) $(CCOPT) $(CINCLUDES) $(CDEFINES) -c $<
-
 
 clean: 
 	/bin/rm -f amgec.o  $(EXEDIR)/amgec $(EXEDIR)/amgecgpu

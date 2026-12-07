@@ -88,7 +88,7 @@ program amg_s_pde3d
   integer(psb_epk_) :: system_size
 
   ! miscellaneous
-  real(psb_dpk_)    :: t1, t2, tprec, thier, tslv, tsmth, tpgen, tstpm
+  real(psb_dpk_)    :: t1, t2, thier, tslv, tsmth, tpgen, tstpm
 
   ! sparse matrix and preconditioner
   type(psb_sspmat_type) :: a
@@ -142,6 +142,7 @@ program amg_s_pde3d
     real(psb_spk_), allocatable :: athresv(:)   ! smoothed aggregation threshold vector
     integer(psb_ipk_)           :: thrvsz       ! size of threshold vector
     real(psb_spk_)              :: athres       ! smoothed aggregation threshold
+    integer(psb_ipk_) :: csize        ! minimum size of coarsest matrix
     integer(psb_ipk_) :: csizepp      ! minimum size of coarsest matrix per process
 
     ! AMG smoother or pre-smoother; also 1-lev preconditioner
@@ -341,6 +342,8 @@ program amg_s_pde3d
       ! multilevel preconditioner
       call prec%set('ml_cycle',         p_choice%mlcycle,       info)
       call prec%set('outer_sweeps',     p_choice%outer_sweeps,  info)
+      if (p_choice%csize > 0) &
+        & call prec%set('min_coarse_size',              p_choice%csize,     info)
       if (p_choice%csizepp > 0) &
         & call prec%set('min_coarse_size_per_process',  p_choice%csizepp,   info)
       if (p_choice%mncrratio > 1) &
@@ -350,7 +353,7 @@ program amg_s_pde3d
       if (p_choice%athres  >= szero) &
         & call prec%set('aggr_thresh',                  p_choice%athres,    info)
       if (p_choice%thrvsz > 0) then
-        do k = 1, min(p_choice%thrvsz, size(prec%precv) - 1)
+        do k = 1, min(p_choice%thrvsz, prec%get_nlevs() - 1)
           call prec%set('aggr_thresh',                    p_choice%athresv(k),  info, ilev = (k+1))
         end do
       end if
@@ -491,12 +494,12 @@ program amg_s_pde3d
   end if
 
   call psb_amx(ctxt, thier)
-  call psb_amx(ctxt, tprec)
+  call psb_amx(ctxt, tsmth)
   
   if(iam == psb_root_) then
     write(psb_out_unit, '(" ")')
     write(psb_out_unit, '("Preconditioner:      ", a)')      trim(p_choice%descr)
-    write(psb_out_unit, '("Preconditioner time: ", es12.5)') thier + tprec
+    write(psb_out_unit, '("Preconditioner time: ", es12.5)') thier + tsmth
     write(psb_out_unit, '(" ")')
   end if
 
@@ -527,7 +530,7 @@ program amg_s_pde3d
                         & itmax = s_choice%itmax, iter = iter, err = err, &
                         & itrace = s_choice%itrace, istop = s_choice%istopc)
 
-    case('BICGSTAB', 'BICGSTABL', 'BICG', 'CG', 'CGS', 'FCG', 'GCR', 'RGMRES', 'SSTEPCG', 'SSTEPCG1')
+    case('BICGSTAB', 'BICGSTABL', 'BICG', 'CG', 'CGS', 'FCG', 'GCR', 'RGMRES', 'SSTEPCG')
       call psb_krylov(s_choice%kmethd, a, prec, b, x, s_choice%eps, desc_a, info, &
                         & itmax = s_choice%itmax, iter = iter, err = err, &
                         & itrace = s_choice%itrace, istop = s_choice%istopc, &
@@ -576,6 +579,8 @@ program amg_s_pde3d
 
   system_size = desc_a%get_global_rows()
   call prec%descr(info, iout = psb_out_unit)
+  call desc_a%print_detailed_sizeof(global = .true.)
+  call prec%print_detailed_sizeof(global = .true.)
   if (iam == psb_root_) then
     write(psb_out_unit, '("Computed solution on ", i8, " process(es)")')     np
     write(psb_out_unit, '("Number of threads                   : ", i12)')    nth
@@ -586,8 +591,7 @@ program amg_s_pde3d
     write(psb_out_unit, '("Problem setup time                  : ", es12.5)') tpgen
     
     write(psb_out_unit, '("Krylov method                       : ", a)')      trim(s_choice%kmethd)
-    if((psb_toupper(trim(s_choice%kmethd)) == 'SSTEPCG') .or. &
-      & (psb_toupper(trim(s_choice%kmethd)) == 'SSTEPCG1')) then
+    if((psb_toupper(trim(s_choice%kmethd)) == 'SSTEPCG')) then
       write(psb_out_unit, '("step size s                         : ", i2)')   s_choice%steps
     end if
 
@@ -605,7 +609,7 @@ program amg_s_pde3d
 
     write(psb_out_unit, '("Time to solve system                : ", es12.5)') tslv
     write(psb_out_unit, '("Time per iteration                  : ", es12.5)') tslv/iter
-    write(psb_out_unit, '("Total time                          : ", es12.5)') tslv + tprec + thier
+    write(psb_out_unit, '("Total time                          : ", es12.5)') tslv + tsmth + thier
     write(psb_out_unit, '("Residual 2-norm                     : ", es12.5)') resmx
     write(psb_out_unit, '("Residual inf-norm                   : ", es12.5)') resmxp
     write(psb_out_unit, '("Total memory occupation for X       : ", i16)')    vecsize
@@ -734,7 +738,8 @@ contains
       call read_data(prec%mlcycle, inp_unit)      ! AMG cycle type
       call read_data(prec%outer_sweeps, inp_unit) ! number of 1lev/outer sweeps
       call read_data(prec%maxlevs, inp_unit)      ! max number of levels in AMG prec
-      call read_data(prec%csizepp, inp_unit)      ! min size coarsest mat
+      call read_data(prec%csize, inp_unit)        ! min size coarsest mat
+      call read_data(prec%csizepp, inp_unit)      ! min size per process coarsest mat
       
       ! aggregation
       call read_data(prec%aggr_prol, inp_unit)    ! aggregation type
@@ -841,6 +846,7 @@ contains
     call psb_bcast(ctxt, prec%mlcycle)
     call psb_bcast(ctxt, prec%outer_sweeps)
     call psb_bcast(ctxt, prec%maxlevs)
+    call psb_bcast(ctxt, prec%csize)
     call psb_bcast(ctxt, prec%csizepp)
 
     call psb_bcast(ctxt, prec%aggr_prol)

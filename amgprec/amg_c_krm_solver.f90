@@ -93,6 +93,15 @@ module amg_c_krm_solver
     type(psb_desc_type)   :: desc_local
     type(psb_cspmat_type) :: a_local
     type(psb_c_vect_type) :: x_local, z_local
+    !
+    ! Persistent workspace for the apply phase, allocated on first use and
+    ! reused across calls (one call per cycle when used as coarse solver):
+    !   z_global : solution vector for the global (distributed) case
+    !   kwrk(:)  : work vectors handed to psb_krylov (FCG)
+    ! The inner preconditioner workspace (prec%allocate_wrk) is also kept.
+    !
+    type(psb_c_vect_type) :: z_global
+    type(psb_c_vect_type), allocatable :: kwrk(:)
     type(psb_cspmat_type), pointer  :: a=>null()
   contains
     !
@@ -106,6 +115,7 @@ module amg_c_krm_solver
     procedure, pass(sv) :: apply_a => amg_c_krm_solver_apply
     procedure, pass(sv) :: clear_data  => c_krm_solver_clear_data
     procedure, pass(sv) :: free    => c_krm_solver_free
+    procedure, pass(sv) :: free_ws => c_krm_solver_free_ws
     procedure, pass(sv) :: cseti   => c_krm_solver_cseti
     procedure, pass(sv) :: csetc   => c_krm_solver_csetc
     procedure, pass(sv) :: csetr   => c_krm_solver_csetr
@@ -394,6 +404,7 @@ contains
     call psb_erractionsave(err_act)
     info = psb_success_
 
+    call sv%free_ws(info)
     call sv%prec%free(info)
     call sv%a_local%free()
     call sv%x_local%free(info)
@@ -473,7 +484,9 @@ contains
     end if
     write(iout_,*) trim(prefix_), '    method: ',sv%method
     write(iout_,*) trim(prefix_), '     kprec: ',sv%kprec
-    call sv%prec%descr(info,iout_,prefix='KRM : '//prefix_)
+    ! Printed by one process only (inside the description of the hierarchy):
+    ! root=-1, no collective operations in the inner description
+    call sv%prec%descr(info,iout_,root=-1_psb_ipk_,prefix='KRM : '//prefix_)
     write(iout_,*) trim(prefix_), '     itmax: ',sv%itmax
     write(iout_,*) trim(prefix_), '       eps: ',sv%eps
 
@@ -492,9 +505,47 @@ contains
     class(psb_c_base_vect_type), intent(in), optional   :: vmold
     class(psb_i_base_vect_type), intent(in), optional   :: imold
 
-    call sv%prec%cnv(info,amold=amold,vmold=vmold,imold=imold)
+    ! The workspace is rebuilt with the new format at the next apply
+    call sv%free_ws(info)
+    !
+    ! The solver's own matrix, descriptor and vectors are not part of the
+    ! hierarchy: convert them as well, global or local solver (desc_local
+    ! needs IMOLD; objects not built in the global case are left empty)
+    !
+    if (present(amold)) then
+      if (sv%a_local%is_asb()) call sv%a_local%cscnv(info,mold=amold)
+    end if
+    if ((info == psb_success_).and.present(vmold)) then
+      if (allocated(sv%x_local%v)) call sv%x_local%cnv(vmold)
+      if (allocated(sv%z_local%v)) call sv%z_local%cnv(vmold)
+    end if
+    if ((info == psb_success_).and.present(imold)) &
+         & call sv%desc_local%cnv(imold)
+    if (info == psb_success_) &
+         & call sv%prec%cnv(info,amold=amold,vmold=vmold,imold=imold)
 
   end subroutine c_krm_solver_cnv
+
+  !
+  ! Free the persistent apply workspace (see type definition)
+  !
+  subroutine c_krm_solver_free_ws(sv,info)
+    Implicit None
+    class(amg_c_krm_solver_type), intent(inout) :: sv
+    integer(psb_ipk_), intent(out)              :: info
+    integer(psb_ipk_) :: i
+
+    info = psb_success_
+    call sv%z_global%free(info)
+    if (allocated(sv%kwrk)) then
+      do i=1, size(sv%kwrk)
+        call sv%kwrk(i)%free(info)
+      end do
+      deallocate(sv%kwrk,stat=info)
+    end if
+    if (sv%prec%is_allocated_wrk()) call sv%prec%free_wrk(info)
+
+  end subroutine c_krm_solver_free_ws
 
   subroutine c_krm_solver_clone(sv,svout,info)
     Implicit None

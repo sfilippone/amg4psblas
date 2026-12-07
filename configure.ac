@@ -284,8 +284,16 @@ PAC_CHECK_HAVE_GFORTRAN(
 	[psblas_cv_fc="gcc"],
 )
 
+PAC_CHECK_HAVE_FLANG(
+	[psblas_cv_fc="flang"],
+)
+
 PAC_CHECK_HAVE_CRAYFTN(
 	[psblas_cv_fc="cray"],
+)
+
+PAC_CHECK_HAVE_NVIDIA(
+	[psblas_cv_fc="nvidia"],
 )
 
 if test x"$psblas_cv_fc" == "x" ; then

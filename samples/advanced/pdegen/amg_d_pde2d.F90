@@ -87,7 +87,7 @@ program amg_d_pde2d
   integer(psb_epk_) :: system_size
 
   ! miscellaneous
-  real(psb_dpk_) :: t1, t2, tprec, thier, tslv, tsmth, tpgen
+  real(psb_dpk_) :: t1, t2, thier, tslv, tsmth, tpgen
 
   ! sparse matrix and preconditioner
   type(psb_dspmat_type) :: a
@@ -140,6 +140,7 @@ program amg_d_pde2d
     real(psb_dpk_), allocatable :: athresv(:) ! smoothed aggregation threshold vector
     integer(psb_ipk_)  :: thrvsz       ! size of threshold vector
     real(psb_dpk_)      :: athres       ! smoothed aggregation threshold
+    integer(psb_ipk_)  :: csize        ! minimum size of coarsest matrix 
     integer(psb_ipk_)  :: csizepp      ! minimum size of coarsest matrix per process
 
     ! AMG smoother or pre-smoother; also 1-lev preconditioner
@@ -337,6 +338,8 @@ program amg_d_pde2d
 
     call prec%set('ml_cycle',        p_choice%mlcycle,    info)
     call prec%set('outer_sweeps',    p_choice%outer_sweeps,info)
+    if (p_choice%csize>0)&
+         & call prec%set('min_coarse_size', p_choice%csize,    info)
     if (p_choice%csizepp>0)&
          & call prec%set('min_coarse_size_per_process', p_choice%csizepp,    info)
     if (p_choice%mncrratio>1)&
@@ -346,7 +349,7 @@ program amg_d_pde2d
     if (p_choice%athres >= dzero) &
          & call prec%set('aggr_thresh',     p_choice%athres,  info)
     if (p_choice%thrvsz>0) then
-      do k=1,min(p_choice%thrvsz,size(prec%precv)-1)
+      do k=1,min(p_choice%thrvsz,prec%get_nlevs()-1)
         call prec%set('aggr_thresh',     p_choice%athresv(k),  info,ilev=(k+1))
       end do
     end if
@@ -476,12 +479,12 @@ program amg_d_pde2d
   end if
 
   call psb_amx(ctxt, thier)
-  call psb_amx(ctxt, tprec)
+  call psb_amx(ctxt, tsmth)
 
   if(iam == psb_root_) then
     write(psb_out_unit,'(" ")')
     write(psb_out_unit,'("Preconditioner: ",a)') trim(p_choice%descr)
-    write(psb_out_unit,'("Preconditioner time: ",es12.5)')thier+tprec
+    write(psb_out_unit,'("Preconditioner time: ",es12.5)')thier+tsmth
     write(psb_out_unit,'(" ")')
   end if
 
@@ -547,6 +550,8 @@ program amg_d_pde2d
   call psb_sum(ctxt,descsize)
   call psb_sum(ctxt,precsize)
   call prec%descr(info,iout=psb_out_unit)
+  call desc_a%print_detailed_sizeof(global=.true.)
+  call prec%print_detailed_sizeof(global=.true.)
   if (iam == psb_root_) then
     write(psb_out_unit,'("Computed solution on ",i8," process(es)")')  np
     write(psb_out_unit,'("Number of threads                  : ",i12)') nth
@@ -565,7 +570,7 @@ program amg_d_pde2d
     write(psb_out_unit,'("Total preconditioner setup time    : ",es12.5)') tsmth+thier
     write(psb_out_unit,'("Time to solve system               : ",es12.5)') tslv
     write(psb_out_unit,'("Time per iteration                 : ",es12.5)') tslv/iter
-    write(psb_out_unit,'("Total time                         : ",es12.5)') tslv+tprec+thier
+    write(psb_out_unit,'("Total time                         : ",es12.5)') tslv+tsmth+thier
     write(psb_out_unit,'("Residual 2-norm                    : ",es12.5)') resmx
     write(psb_out_unit,'("Residual inf-norm                  : ",es12.5)') resmxp
     write(psb_out_unit,'("Total memory occupation for X      : ",i16)') vecsize
@@ -690,7 +695,8 @@ contains
       call read_data(prec%mlcycle,inp_unit)     ! AMG cycle type
       call read_data(prec%outer_sweeps,inp_unit) ! number of 1lev/outer sweeps
       call read_data(prec%maxlevs,inp_unit)    ! max number of levels in AMG prec
-      call read_data(prec%csizepp,inp_unit)       ! min size coarsest mat
+      call read_data(prec%csize,inp_unit)         ! min size coarsest mat
+      call read_data(prec%csizepp,inp_unit)       ! min size per process coarsest mat
       ! aggregation
       call read_data(prec%aggr_prol,inp_unit)    ! aggregation type
       call read_data(prec%par_aggr_alg,inp_unit)    ! parallel aggregation alg
@@ -792,6 +798,7 @@ contains
     call psb_bcast(ctxt,prec%mlcycle)
     call psb_bcast(ctxt,prec%outer_sweeps)
     call psb_bcast(ctxt,prec%maxlevs)
+    call psb_bcast(ctxt,prec%csize)
     call psb_bcast(ctxt,prec%csizepp)
 
     call psb_bcast(ctxt,prec%aggr_prol)
