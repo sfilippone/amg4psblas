@@ -123,7 +123,7 @@ subroutine amg_dprecaply(prec, x, y, desc_data, info, trans, work)
     goto 9999
   end if
 
-  if(size(prec%precv) > 1) then
+  if(prec%get_nlevs() > 1) then
     !
     ! Number of levels > 1: apply the multilevel preconditioner
     ! 
@@ -132,7 +132,7 @@ subroutine amg_dprecaply(prec, x, y, desc_data, info, trans, work)
       call psb_errpush(psb_err_from_subroutine_, name, a_err = 'amg_dmlprec_aply')
       goto 9999
     end if
-  else if(size(prec%precv) == 1) then
+  else if(prec%get_nlevs() == 1) then
     !
     ! Number of levels = 1: apply the base preconditioner
     !
@@ -180,7 +180,7 @@ subroutine amg_dprecaply(prec, x, y, desc_data, info, trans, work)
   else 
     info = psb_err_from_subroutine_ai_
     call psb_errpush(info, name, a_err = 'Invalid size of precv', &
-                  & i_err = (/ione*size(prec%precv), izero, izero, izero, izero/))
+                  & i_err = (/ione*prec%get_nlevs(), izero, izero, izero, izero/))
     goto 9999
   endif
 
@@ -339,7 +339,7 @@ subroutine amg_dprecaply2_vect(prec, x, y, desc_data, info, trans, work)
   do_alloc_wrk = .not. allocated(prec%precv(1)%wrk)
   if(do_alloc_wrk) call prec%allocate_wrk(info, vmold = x%v)
 
-  if(size(prec%precv) > 1) then
+  if(prec%get_nlevs() > 1) then
     !
     ! Number of levels > 1: apply the multilevel preconditioner
     !
@@ -350,7 +350,7 @@ subroutine amg_dprecaply2_vect(prec, x, y, desc_data, info, trans, work)
       call psb_errpush(psb_err_from_subroutine_, name, a_err = 'amg_dmlprec_aply')
       goto 9999
     end if
-  else if(size(prec%precv) == 1) then
+  else if(prec%get_nlevs() == 1) then
     !
     ! Number of levels = 1: apply the base preconditioner
     !
@@ -398,13 +398,13 @@ subroutine amg_dprecaply2_vect(prec, x, y, desc_data, info, trans, work)
     if(info /= 0) then
       info = psb_err_from_subroutine_ai_
       call psb_errpush(info, name, a_err = 'Smoother application', &
-           & i_err=(/ione*size(prec%precv), izero, izero, izero, izero/))
+           & i_err=(/ione*prec%get_nlevs(), izero, izero, izero, izero/))
       goto 9999
     end if
   else 
     info = psb_err_from_subroutine_ai_
     call psb_errpush(info, name, a_err = 'Invalid size of precv', &
-         & i_err=(/ione*size(prec%precv), izero, izero, izero, izero/))
+         & i_err=(/ione*prec%get_nlevs(), izero, izero, izero, izero/))
     goto 9999
   endif
 
@@ -478,7 +478,7 @@ subroutine amg_dprecaply1_vect(prec, x, desc_data, info, trans, work)
   if(do_alloc_wrk) call prec%allocate_wrk(info, vmold = x%v)
 
   associate(ww => prec%precv(1)%wrk%vtx, wv => prec%precv(1)%wrk%wv)
-    if(size(prec%precv) > 1) then
+    if(prec%get_nlevs() > 1) then
       !
       ! Number of levels > 1: apply the multilevel preconditioner
       !
@@ -489,7 +489,7 @@ subroutine amg_dprecaply1_vect(prec, x, desc_data, info, trans, work)
         call psb_errpush(psb_err_from_subroutine_, name, a_err = 'amg_dmlprec_aply')
         goto 9999
       end if
-    else if(size(prec%precv) == 1) then
+    else if(prec%get_nlevs() == 1) then
       !
       ! Number of levels = 1: apply the base preconditioner
       !
@@ -531,13 +531,13 @@ subroutine amg_dprecaply1_vect(prec, x, desc_data, info, trans, work)
       if(info /= 0) then
         info = psb_err_internal_error_
         call psb_errpush(info, name, a_err = 'Smoother application', &
-             & i_err = (/ione*size(prec%precv), izero, izero, izero, izero/))
+             & i_err = (/ione*prec%get_nlevs(), izero, izero, izero, izero/))
         goto 9999
       end if
     else 
       info = psb_err_from_subroutine_ai_
       call psb_errpush(info, name, a_err = 'Invalid size of precv', &
-           & i_err = (/ione*size(prec%precv), izero, izero, izero, izero/))
+           & i_err = (/ione*prec%get_nlevs(), izero, izero, izero, izero/))
       goto 9999
     endif
   end associate
@@ -612,7 +612,7 @@ subroutine amg_dprecaply2_mvect_col(prec, x, idx_x, y, idx_y, desc_data, info, t
   do_alloc_wrk = .not. allocated(prec%precv(1)%wrk)
   if(do_alloc_wrk) call prec%allocate_wrk(info) ! vmold = x%v -> TO DO: needed only for CUDA?
 
-  if(size(prec%precv) > 1) then
+  if(prec%get_nlevs() > 1) then
     !
     ! Number of levels > 1: apply the multilevel preconditioner
     !
@@ -624,7 +624,7 @@ subroutine amg_dprecaply2_mvect_col(prec, x, idx_x, y, idx_y, desc_data, info, t
       call psb_errpush(psb_err_from_subroutine_, name, a_err = 'amg_dmlprec_aply')
       goto 9999
     end if
-  else if(size(prec%precv) == 1) then
+  else if(prec%get_nlevs() == 1) then
     !
     ! Number of levels = 1: apply the base preconditioner
     !
@@ -672,13 +672,13 @@ subroutine amg_dprecaply2_mvect_col(prec, x, idx_x, y, idx_y, desc_data, info, t
     if(info /= 0) then
       info = psb_err_from_subroutine_ai_
       call psb_errpush(info, name, a_err = 'Smoother application', &
-           & i_err=(/ione*size(prec%precv), izero, izero, izero, izero/))
+           & i_err=(/ione*prec%get_nlevs(), izero, izero, izero, izero/))
       goto 9999
     end if
   else 
     info = psb_err_from_subroutine_ai_
     call psb_errpush(info, name, a_err = 'Invalid size of precv', &
-         & i_err=(/ione*size(prec%precv), izero, izero, izero, izero/))
+         & i_err=(/ione*prec%get_nlevs(), izero, izero, izero, izero/))
     goto 9999
   endif
 
@@ -753,7 +753,7 @@ subroutine amg_dprecaply1_mvect_col(prec, x, idx_x, desc_data, info, trans, work
   if(do_alloc_wrk) call prec%allocate_wrk(info) ! vmold = x%v -> TO DO: needed only for CUDA?
 
   associate(ww => prec%precv(1)%wrk%vtx, wv => prec%precv(1)%wrk%wv)
-    if(size(prec%precv) > 1) then
+    if(prec%get_nlevs() > 1) then
       !
       ! Number of levels > 1: apply the multilevel preconditioner
       !
@@ -764,7 +764,7 @@ subroutine amg_dprecaply1_mvect_col(prec, x, idx_x, desc_data, info, trans, work
         call psb_errpush(psb_err_from_subroutine_, name, a_err = 'amg_dmlprec_aply')
         goto 9999
       end if
-    else if(size(prec%precv) == 1) then
+    else if(prec%get_nlevs() == 1) then
       !
       ! Number of levels = 1: apply the base preconditioner
       !
@@ -806,13 +806,13 @@ subroutine amg_dprecaply1_mvect_col(prec, x, idx_x, desc_data, info, trans, work
       if(info /= 0) then
         info = psb_err_internal_error_
         call psb_errpush(info, name, a_err = 'Smoother application', &
-             & i_err = (/ione*size(prec%precv), izero, izero, izero, izero/))
+             & i_err = (/ione*prec%get_nlevs(), izero, izero, izero, izero/))
         goto 9999
       end if
     else 
       info = psb_err_from_subroutine_ai_
       call psb_errpush(info, name, a_err = 'Invalid size of precv', &
-           & i_err = (/ione*size(prec%precv), izero, izero, izero, izero/))
+           & i_err = (/ione*prec%get_nlevs(), izero, izero, izero, izero/))
       goto 9999
     endif
   end associate
