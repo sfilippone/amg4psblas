@@ -937,7 +937,7 @@ subroutine amg_d_jac_smoother_apply_mvect_col(alpha, sm, x, idx_x, beta, y, idx_
             !  where is the diagonal and  A the matrix.
             !
             if(size(wv) >= 3) then
-              ! X is in WV(3): TX = -A*Y(j), then Y += D^(-1)*(X + TX) in one pass
+              ! X is in WV(3). TX = -A*Y(j), then Y += D^(-1)*(X + TX) in one pass
               call psb_spmm(-done, sm%pa, ty, dzero, tx, desc_data, info, &
                               & work = aux, trans = trans_)
               if(info /= psb_success_) exit
