@@ -464,7 +464,9 @@ contains
     class(amg_c_jac_smoother_type), intent(inout) :: sm
     integer(psb_ipk_)  :: val
 
-    val = 2
+    ! 2 for the sweeps, plus 1 for the copy of an input multivector column
+    ! (see amg_c_jac_smoother_apply_mvect_col)
+    val = 3
     if(allocated(sm%sv)) val = val + sm%sv%get_wrksz()
   end function c_jac_smoother_get_wrksize
 

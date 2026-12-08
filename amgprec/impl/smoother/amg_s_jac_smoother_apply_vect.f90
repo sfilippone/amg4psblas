@@ -62,6 +62,7 @@ subroutine amg_s_jac_smoother_apply_vect(alpha, sm, x, beta, y, desc_data, trans
   integer(psb_ipk_)       :: np, me, i, err_act
   character               :: trans_, init_
   real(psb_dpk_)          :: res, resdenum
+  logical                 :: sweeps_in_output
   character(len=20)       :: name = 's_jac_smoother_apply_v'
 
   call psb_erractionsave(err_act)
@@ -124,69 +125,98 @@ subroutine amg_s_jac_smoother_apply_vect(alpha, sm, x, beta, y, desc_data, trans
         !
         ! This means we are dealing with a pure Jacobi smoother/solver.
         !
-        associate(tx => wv(1), ty => wv(2))
-          select case (init_)
-            case('Z')
-              call sm%sv%apply(sone, x, szero, ty, desc_data, trans_, aux, wv(3:), info, init = 'Z')
-
-            case('Y')
-              call psb_geaxpby(sone, x, szero, tx, desc_data, info)
-              call psb_geaxpby(sone, y, szero, ty, desc_data, info)
-              call psb_spmm(-sone, sm%pa, ty, sone, tx, desc_data, info, work = aux, trans = trans_)
-              call sm%sv%apply(sone, tx, szero, ty, desc_data, trans_, aux, wv(3:), info, init = 'Y')
-
-            case('U')
-              if(.not.present(initu)) then
-                call psb_errpush(psb_err_internal_error_, name, a_err = 'missing initu to smoother_apply')
-                goto 9999
-              end if
-              call psb_geaxpby(sone, x, szero, tx, desc_data, info)
-              call psb_geaxpby(sone, initu, szero, ty, desc_data, info)
-              call psb_spmm(-sone, sm%pa, ty, sone, tx, desc_data, info, work = aux, trans = trans_)
-              call sm%sv%apply(sone, tx, szero, ty, desc_data, trans_, aux, wv(3:), info, init = 'Y')
-
-            case default
-              call psb_errpush(psb_err_internal_error_, name, a_err = 'wrong init to smoother_apply')
-              goto 9999
-          end select
-
+        ! With a zero initial guess, ALPHA = 1 and BETA = 0 the sweeps work
+        ! in Y itself, so there is no copy of the result into Y at the end.
+        ! Y must have the halo entries for the products with the matrix.
+        sweeps_in_output = (init_ == 'Z') .and. (alpha == sone) .and. (beta == szero) &
+             & .and. (.not. sm%checkres) .and. same_type_as(x%v, y%v) &
+             & .and. same_type_as(y%v, wv(1)%v) .and. (y%get_nrows() >= n_col)
+        if(sweeps_in_output) then
+          call sm%sv%apply(sone, x, szero, y, desc_data, trans_, aux, wv(3:), info, init = 'Z')
           do i = 1, sweeps-1
-            !
-            ! Compute Y(j+1) =  Y(j)+ D^(-1)*(X-A*Y(j)), 
-            !  where is the diagonal and  A the matrix.
-            !
-            call psb_geaxpby(sone, x, szero, tx, desc_data, info)
-            call psb_spmm(-sone, sm%pa, ty, sone, tx, desc_data, info, work = aux, trans = trans_)
-
             if(info /= psb_success_) exit
-
-            call sm%sv%apply(sone, tx, sone, ty, desc_data, trans_, aux, wv(3:), info, init = 'Y')
-
+            ! WV(1) = -A*Y(j), then Y += D^(-1)*(X + WV(1)) in one pass
+            call psb_spmm(-sone, sm%pa, y, szero, wv(1), desc_data, info, work = aux, trans = trans_)
             if(info /= psb_success_) exit
-
-            if(sm%checkres .and. (mod(i, sm%checkiter) == 0)) then
-              call psb_geaxpby(sone, x, szero, r, desc_data, info)
-              call psb_spmm(-sone, sm%pa, ty, sone, r, desc_data, info)
-              res = psb_genrm2(r, desc_data, info)
-
-              if(sm%printres) call log_conv("BJAC", me, i, sm%printiter, res, resdenum, sm%tol)
-
-              if(res < sm%tol*resdenum) then
-                if(sm%printres .and. (mod(sm%printiter, sm%checkiter) /= 0)) &
-                      & call log_conv("BJAC", me, i, ione, res, resdenum, sm%tol)
-                exit
-              end if
-            end if
+            call y%add_scaled_sum(n_row, smsv%dv, x, wv(1), info)
           end do
-
-          if(info == psb_success_) call psb_geaxpby(alpha, ty, beta, y, desc_data, info)
-
           if(info /= psb_success_) then
-            info=psb_err_internal_error_
-            call psb_errpush(info, name, a_err = 'subsolve with Jacobi sweeps > 1')
+            info = psb_err_internal_error_
+            call psb_errpush(info, name, a_err = 'subsolve with Jacobi sweeps in the output')
             goto 9999
           end if
-        end associate
+        else
+          associate(tx => wv(1), ty => wv(2))
+            select case (init_)
+              case('Z')
+                call sm%sv%apply(sone, x, szero, ty, desc_data, trans_, aux, wv(3:), info, init = 'Z')
+
+              case('Y')
+                call psb_geaxpby(sone, x, szero, tx, desc_data, info)
+                call psb_geaxpby(sone, y, szero, ty, desc_data, info)
+                call psb_spmm(-sone, sm%pa, ty, sone, tx, desc_data, info, work = aux, trans = trans_)
+                call sm%sv%apply(sone, tx, szero, ty, desc_data, trans_, aux, wv(3:), info, init = 'Y')
+
+              case('U')
+                if(.not.present(initu)) then
+                  call psb_errpush(psb_err_internal_error_, name, a_err = 'missing initu to smoother_apply')
+                  goto 9999
+                end if
+                call psb_geaxpby(sone, x, szero, tx, desc_data, info)
+                call psb_geaxpby(sone, initu, szero, ty, desc_data, info)
+                call psb_spmm(-sone, sm%pa, ty, sone, tx, desc_data, info, work = aux, trans = trans_)
+                call sm%sv%apply(sone, tx, szero, ty, desc_data, trans_, aux, wv(3:), info, init = 'Y')
+
+              case default
+                call psb_errpush(psb_err_internal_error_, name, a_err = 'wrong init to smoother_apply')
+                goto 9999
+            end select
+
+            do i = 1, sweeps-1
+              !
+              ! Compute Y(j+1) =  Y(j)+ D^(-1)*(X-A*Y(j)), 
+              !  where is the diagonal and  A the matrix.
+              !
+              if(same_type_as(x%v, ty%v)) then
+                ! TX = -A*Y(j) (no copy of X into TX), then Y += D^(-1)*(X + TX)
+                ! in one pass (DV holds D^(-1))
+                call psb_spmm(-sone, sm%pa, ty, szero, tx, desc_data, info, work = aux, trans = trans_)
+                if(info /= psb_success_) exit
+                call ty%add_scaled_sum(n_row, smsv%dv, x, tx, info)
+                if(info /= psb_success_) exit
+              else
+                ! X has a different storage (e.g. host X with device work vectors)
+                call psb_geaxpby(sone, x, szero, tx, desc_data, info)
+                call psb_spmm(-sone, sm%pa, ty, sone, tx, desc_data, info, work = aux, trans = trans_)
+                if(info /= psb_success_) exit
+                call sm%sv%apply(sone, tx, sone, ty, desc_data, trans_, aux, wv(3:), info, init = 'Y')
+                if(info /= psb_success_) exit
+              end if
+
+              if(sm%checkres .and. (mod(i, sm%checkiter) == 0)) then
+                call psb_geaxpby(sone, x, szero, r, desc_data, info)
+                call psb_spmm(-sone, sm%pa, ty, sone, r, desc_data, info)
+                res = psb_genrm2(r, desc_data, info)
+
+                if(sm%printres) call log_conv("BJAC", me, i, sm%printiter, res, resdenum, sm%tol)
+
+                if(res < sm%tol*resdenum) then
+                  if(sm%printres .and. (mod(sm%printiter, sm%checkiter) /= 0)) &
+                        & call log_conv("BJAC", me, i, ione, res, resdenum, sm%tol)
+                  exit
+                end if
+              end if
+            end do
+
+            if(info == psb_success_) call psb_geaxpby(alpha, ty, beta, y, desc_data, info)
+
+            if(info /= psb_success_) then
+              info=psb_err_internal_error_
+              call psb_errpush(info, name, a_err = 'subsolve with Jacobi sweeps > 1')
+              goto 9999
+            end if
+          end associate
+        end if
 
       class default
         !
@@ -824,6 +854,7 @@ subroutine amg_s_jac_smoother_apply_mvect_col(alpha, sm, x, idx_x, beta, y, idx_
   integer(psb_ipk_)       :: np, me, i, err_act
   character               :: trans_, init_
   real(psb_dpk_)          :: res, resdenum
+  logical                 :: sweeps_in_output
   character(len=20)       :: name = 's_jac_smoother_apply_mv_col'
 
   call psb_erractionsave(err_act)
@@ -888,70 +919,112 @@ subroutine amg_s_jac_smoother_apply_mvect_col(alpha, sm, x, idx_x, beta, y, idx_
         !
         ! This means we are dealing with a pure Jacobi smoother/solver.
         !
-        associate(tx => wv(1), ty => wv(2))
-          select case (init_)
-            case('Z')
-              ! Need a copy because sv%apply implementation for multivectors does not support output on a vector.
-              call psb_geaxpby(sone, x, idx_x, szero, tx, desc_data, info)
-              call sm%sv%apply(sone, tx, szero, ty, desc_data, trans_, aux, wv(3:), info, init = 'Z')
-
-            case('Y')
-              call psb_geaxpby(sone, x, idx_x, szero, tx, desc_data, info)
-              call psb_geaxpby(sone, y, idx_y, szero, ty, desc_data, info)
-              call psb_spmm(-sone, sm%pa, ty, sone, tx, desc_data, info, work = aux, trans = trans_)
-              call sm%sv%apply(sone, tx, szero, ty, desc_data, trans_, aux, wv(3:), info, init = 'Y')
-
-            case('U')
-              if(.not.present(initu)) then
-                call psb_errpush(psb_err_internal_error_, name, a_err = 'missing initu to smoother_apply')
-                goto 9999
-              end if
-              call psb_geaxpby(sone, x, idx_x, szero, tx, desc_data, info)
-              call psb_geaxpby(sone, initu, szero, ty, desc_data, info)
-              call psb_spmm(-sone, sm%pa, ty, sone, tx, desc_data, info, work = aux, trans = trans_)
-              call sm%sv%apply(sone, tx, szero, ty, desc_data, trans_, aux, wv(3:), info, init = 'Y')
-
-            case default
-              call psb_errpush(psb_err_internal_error_, name, a_err = 'wrong init to smoother_apply')
-              goto 9999
-          end select
-
+        ! With a zero initial guess, ALPHA = 1 and BETA = 0 the sweeps work
+        ! in column IDX_Y of Y itself, reading column IDX_X of X in place, so
+        ! there is no copy of X into a work vector and no copy of the result
+        ! into Y. Y must have the halo entries for the products with the
+        ! matrix. X and Y may be the same multivector, with IDX_X /= IDX_Y.
+        sweeps_in_output = (init_ == 'Z') .and. (alpha == sone) .and. (beta == szero) &
+             & .and. (.not. sm%checkres) .and. same_type_as(x%v, y%v) &
+             & .and. (y%get_nrows() >= n_col)
+        if(sweeps_in_output) then
+          call sm%sv%apply(sone, x, idx_x, szero, y, idx_y, desc_data, trans_, aux, wv(3:), info, init = 'Z')
           do i = 1, sweeps-1
-            !
-            ! Compute Y(j+1) =  Y(j)+ D^(-1)*(X-A*Y(j)), 
-            !  where is the diagonal and  A the matrix.
-            !
-            call psb_geaxpby(sone, x, idx_x, szero, tx, desc_data, info)
-            call psb_spmm(-sone, sm%pa, ty, sone, tx, desc_data, info, &
+            if(info /= psb_success_) exit
+            ! WV(1) = -A*Y(j), then Y += D^(-1)*(X + WV(1)) in one pass
+            call psb_spmm(-sone, sm%pa, y, idx_y, szero, wv(1), desc_data, info, &
                             & work = aux, trans = trans_)
             if(info /= psb_success_) exit
-
-            call sm%sv%apply(sone, tx, sone, ty, desc_data, trans_, aux, wv(3:), info, init = 'Y')
-            if(info /= psb_success_) exit
-
-            if(sm%checkres .and. (mod(i, sm%checkiter) == 0)) then
-              call psb_geaxpby(sone, x, idx_x, szero, r, desc_data, info)
-              call psb_spmm(-sone, sm%pa, ty, sone, r, desc_data, info)
-              res = psb_genrm2(r, desc_data, info)
-
-              if(sm%printres) call log_conv("BJAC", me, i, sm%printiter, res, resdenum, sm%tol)
-
-              if(res < (sm%tol * resdenum)) then
-                if(sm%printres .and. (mod(sm%printiter, sm%checkiter) /= 0)) &
-                      & call log_conv("BJAC", me, i, ione, res, resdenum, sm%tol)
-                exit
-              end if
-            end if
+            call y%add_scaled_sum(n_row, smsv%dv, x, idx_x, wv(1), idx_y, info)
           end do
-
-          if(info == psb_success_) call psb_geaxpby(alpha, ty, beta, y, idx_y, desc_data, info)
-
           if(info /= psb_success_) then
             info = psb_err_internal_error_
-            call psb_errpush(info, name,  a_err = 'subsolve with Jacobi sweeps > 1')
+            call psb_errpush(info, name, a_err = 'subsolve with Jacobi sweeps in the output')
             goto 9999
           end if
-        end associate
+        else
+          associate(tx => wv(1), ty => wv(2))
+            select case (init_)
+              case('Z')
+                ! Need a copy because sv%apply implementation for multivectors does not support output on a vector.
+                ! With a third work vector the copy of X is kept there for the sweeps below.
+                if(size(wv) >= 3) then
+                  call psb_geaxpby(sone, x, idx_x, szero, wv(3), desc_data, info)
+                  call sm%sv%apply(sone, wv(3), szero, ty, desc_data, trans_, aux, wv(4:), info, init = 'Z')
+                else
+                  call psb_geaxpby(sone, x, idx_x, szero, tx, desc_data, info)
+                  call sm%sv%apply(sone, tx, szero, ty, desc_data, trans_, aux, wv(3:), info, init = 'Z')
+                end if
+
+              case('Y')
+                call psb_geaxpby(sone, x, idx_x, szero, tx, desc_data, info)
+                call psb_geaxpby(sone, y, idx_y, szero, ty, desc_data, info)
+                call psb_spmm(-sone, sm%pa, ty, sone, tx, desc_data, info, work = aux, trans = trans_)
+                call sm%sv%apply(sone, tx, szero, ty, desc_data, trans_, aux, wv(3:), info, init = 'Y')
+                if(size(wv) >= 3) call psb_geaxpby(sone, x, idx_x, szero, wv(3), desc_data, info)
+
+              case('U')
+                if(.not.present(initu)) then
+                  call psb_errpush(psb_err_internal_error_, name, a_err = 'missing initu to smoother_apply')
+                  goto 9999
+                end if
+                call psb_geaxpby(sone, x, idx_x, szero, tx, desc_data, info)
+                call psb_geaxpby(sone, initu, szero, ty, desc_data, info)
+                call psb_spmm(-sone, sm%pa, ty, sone, tx, desc_data, info, work = aux, trans = trans_)
+                call sm%sv%apply(sone, tx, szero, ty, desc_data, trans_, aux, wv(3:), info, init = 'Y')
+                if(size(wv) >= 3) call psb_geaxpby(sone, x, idx_x, szero, wv(3), desc_data, info)
+
+              case default
+                call psb_errpush(psb_err_internal_error_, name, a_err = 'wrong init to smoother_apply')
+                goto 9999
+            end select
+
+            do i = 1, sweeps-1
+              !
+              ! Compute Y(j+1) =  Y(j)+ D^(-1)*(X-A*Y(j)), 
+              !  where is the diagonal and  A the matrix.
+              !
+              if(size(wv) >= 3) then
+                ! X is in WV(3). TX = -A*Y(j), then Y += D^(-1)*(X + TX) in one pass
+                call psb_spmm(-sone, sm%pa, ty, szero, tx, desc_data, info, &
+                                & work = aux, trans = trans_)
+                if(info /= psb_success_) exit
+                call ty%add_scaled_sum(n_row, smsv%dv, wv(3), tx, info)
+                if(info /= psb_success_) exit
+              else
+                call psb_geaxpby(sone, x, idx_x, szero, tx, desc_data, info)
+                call psb_spmm(-sone, sm%pa, ty, sone, tx, desc_data, info, &
+                                & work = aux, trans = trans_)
+                if(info /= psb_success_) exit
+
+                call sm%sv%apply(sone, tx, sone, ty, desc_data, trans_, aux, wv(3:), info, init = 'Y')
+                if(info /= psb_success_) exit
+              end if
+
+              if(sm%checkres .and. (mod(i, sm%checkiter) == 0)) then
+                call psb_geaxpby(sone, x, idx_x, szero, r, desc_data, info)
+                call psb_spmm(-sone, sm%pa, ty, sone, r, desc_data, info)
+                res = psb_genrm2(r, desc_data, info)
+
+                if(sm%printres) call log_conv("BJAC", me, i, sm%printiter, res, resdenum, sm%tol)
+
+                if(res < (sm%tol * resdenum)) then
+                  if(sm%printres .and. (mod(sm%printiter, sm%checkiter) /= 0)) &
+                        & call log_conv("BJAC", me, i, ione, res, resdenum, sm%tol)
+                  exit
+                end if
+              end if
+            end do
+
+            if(info == psb_success_) call psb_geaxpby(alpha, ty, beta, y, idx_y, desc_data, info)
+
+            if(info /= psb_success_) then
+              info = psb_err_internal_error_
+              call psb_errpush(info, name,  a_err = 'subsolve with Jacobi sweeps > 1')
+              goto 9999
+            end if
+          end associate
+        end if
 
       class default
         !
