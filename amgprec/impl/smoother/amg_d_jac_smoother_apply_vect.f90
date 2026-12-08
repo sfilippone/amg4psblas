@@ -160,7 +160,7 @@ subroutine amg_d_jac_smoother_apply_vect(alpha, sm, x, beta, y, desc_data, trans
               ! in one pass (DV holds D^(-1))
               call psb_spmm(-done, sm%pa, ty, dzero, tx, desc_data, info, work = aux, trans = trans_)
               if(info /= psb_success_) exit
-              call ty%addmlt(n_row, smsv%dv, x, tx, info)
+              call ty%add_scaled_sum(n_row, smsv%dv, x, tx, info)
               if(info /= psb_success_) exit
             else
               ! X has a different storage (e.g. host X with device work vectors)
@@ -941,7 +941,7 @@ subroutine amg_d_jac_smoother_apply_mvect_col(alpha, sm, x, idx_x, beta, y, idx_
               call psb_spmm(-done, sm%pa, ty, dzero, tx, desc_data, info, &
                               & work = aux, trans = trans_)
               if(info /= psb_success_) exit
-              call ty%addmlt(n_row, smsv%dv, wv(3), tx, info)
+              call ty%add_scaled_sum(n_row, smsv%dv, wv(3), tx, info)
               if(info /= psb_success_) exit
             else
               call psb_geaxpby(done, x, idx_x, dzero, tx, desc_data, info)
