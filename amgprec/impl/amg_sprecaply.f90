@@ -683,7 +683,7 @@ subroutine amg_sprecaply2_mvect_col(prec, x, idx_x, y, idx_y, desc_data, info, t
   endif
 
   ! If the original distribution has an overlap we should fix that. 
-  call psb_halo(y, desc_data, info, data = psb_comm_mov_)
+  call psb_halo(y, desc_data, info, data = psb_comm_mov_, col = idx_y)
 
   if(do_alloc_wrk) call prec%free_wrk(info)
 
@@ -818,7 +818,7 @@ subroutine amg_sprecaply1_mvect_col(prec, x, idx_x, desc_data, info, trans, work
   end associate
 
   ! If the original distribution has an overlap we should fix that. 
-  call psb_halo(x, desc_data, info, data = psb_comm_mov_)
+  call psb_halo(x, desc_data, info, data = psb_comm_mov_, col = idx_x)
 
   if(do_alloc_wrk) call prec%free_wrk(info)
 
