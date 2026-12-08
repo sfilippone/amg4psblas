@@ -128,13 +128,15 @@ contains
           if (verbosity_>0) then
             write(iout_,*) trim(prefix_), '          Local matrix sizes: ', &
                  &  lv%linmap%naggr(:)
-          else 
-            write(iout_,'(a,1x,2(a,1x,i12))') trim(prefix_),&
-                 & '     Local  matrix sizes: min:', &
-                 & lv%linmap%nagmin,'         max:', lv%linmap%nagmax
-            write(iout_,'(a,1x,a,1x,f14.1)') trim(prefix_),&
-                 & '                          avg:', &
-                 & lv%linmap%nagavg
+          else
+            write(iout_,'(a,1x,3(a,1x,i10))') trim(prefix_),&
+                 & '     Local  matrix  sizes: min:', lv%linmap%nagmin, &
+                 & '  max:', lv%linmap%nagmax,&
+                 & '  avg:', int(lv%linmap%nagavg)
+            write(iout_,'(a,1x,3(a,1x,i10))') trim(prefix_),&
+                 & '     Local  matrix nzeros: min:', lv%ac_nz_min, &
+                 & '  max:', lv%ac_nz_max, &
+                 & '  avg:', lv%ac_nz_avg
           end if
           write(iout_,'(a,1x,a,1x,f14.2)') trim(prefix_),&
                & '          Aggregation   ratio: ', &

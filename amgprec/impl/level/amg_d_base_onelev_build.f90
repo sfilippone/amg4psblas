@@ -49,6 +49,7 @@ contains
     integer(psb_ipk_), intent(in), optional :: ilv
     ! Local
     integer(psb_ipk_)   :: err,i,k, err_act
+    integer(psb_ipk_), allocatable :: ac_nz(:)
     type(psb_ctxt_type) :: ctxt
     integer(psb_ipk_)   :: me, np
     integer(psb_ipk_)   :: debug_level, debug_unit
@@ -94,12 +95,23 @@ contains
         goto 9999
       end if
       lv%ac_nz_loc = lv%ac%get_nzeros()
+      call psb_realloc(np,ac_nz, info)
+      ac_nz(:)    = 0
+      ac_nz(me+1) = lv%ac_nz_loc
       lv%ac_nz_tot = lv%ac_nz_loc
       select case(lv%parms%coarse_mat)
-      case(amg_distr_mat_) 
-        call psb_sum(ctxt,lv%ac_nz_tot)
+      case(amg_distr_mat_)
+        call psb_sum(ctxt,ac_nz)
+        lv%ac_nz_tot = sum(1_psb_epk_*ac_nz)
+        lv%ac_nz_min = minval(ac_nz)
+        lv%ac_nz_max = maxval(ac_nz)
+        lv%ac_nz_avg = (np-1+lv%ac_nz_tot) / np
       case(amg_repl_mat_)
         ! Do nothing
+        lv%ac_nz_tot = lv%ac_nz_loc
+        lv%ac_nz_min = lv%ac_nz_loc
+        lv%ac_nz_max = lv%ac_nz_loc
+        lv%ac_nz_avg = lv%ac_nz_loc
       case default
         ! Should never get here
         info = psb_err_internal_error_
