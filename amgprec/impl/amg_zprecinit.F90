@@ -138,6 +138,7 @@ subroutine amg_zprecinit(ctxt,prec,ptype,info)
   prec%ctxt = ctxt
   call prec%ag_data%default()
 
+  nlev_ = 0
   call prec%set_nlevs(nlev_) 
   select case(psb_toupper(trim(ptype)))
   case ('NOPREC','NONE')
