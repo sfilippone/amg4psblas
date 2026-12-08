@@ -155,14 +155,21 @@ subroutine amg_d_jac_smoother_apply_vect(alpha, sm, x, beta, y, desc_data, trans
             ! Compute Y(j+1) =  Y(j)+ D^(-1)*(X-A*Y(j)), 
             !  where is the diagonal and  A the matrix.
             !
-            call psb_geaxpby(done, x, dzero, tx, desc_data, info)
-            call psb_spmm(-done, sm%pa, ty, done, tx, desc_data, info, work = aux, trans = trans_)
-
-            if(info /= psb_success_) exit
-
-            call sm%sv%apply(done, tx, done, ty, desc_data, trans_, aux, wv(3:), info, init = 'Y')
-
-            if(info /= psb_success_) exit
+            if(same_type_as(x%v, ty%v)) then
+              ! TX = -A*Y(j) (no copy of X into TX), then Y += D^(-1)*(X + TX)
+              ! in one pass (DV holds D^(-1))
+              call psb_spmm(-done, sm%pa, ty, dzero, tx, desc_data, info, work = aux, trans = trans_)
+              if(info /= psb_success_) exit
+              call ty%addmlt(n_row, smsv%dv, x, tx, info)
+              if(info /= psb_success_) exit
+            else
+              ! X has a different storage (e.g. host X with device work vectors)
+              call psb_geaxpby(done, x, dzero, tx, desc_data, info)
+              call psb_spmm(-done, sm%pa, ty, done, tx, desc_data, info, work = aux, trans = trans_)
+              if(info /= psb_success_) exit
+              call sm%sv%apply(done, tx, done, ty, desc_data, trans_, aux, wv(3:), info, init = 'Y')
+              if(info /= psb_success_) exit
+            end if
 
             if(sm%checkres .and. (mod(i, sm%checkiter) == 0)) then
               call psb_geaxpby(done, x, dzero, r, desc_data, info)
@@ -892,14 +899,21 @@ subroutine amg_d_jac_smoother_apply_mvect_col(alpha, sm, x, idx_x, beta, y, idx_
           select case (init_)
             case('Z')
               ! Need a copy because sv%apply implementation for multivectors does not support output on a vector.
-              call psb_geaxpby(done, x, idx_x, dzero, tx, desc_data, info)
-              call sm%sv%apply(done, tx, dzero, ty, desc_data, trans_, aux, wv(3:), info, init = 'Z')
+              ! With a third work vector the copy of X is kept there for the sweeps below.
+              if(size(wv) >= 3) then
+                call psb_geaxpby(done, x, idx_x, dzero, wv(3), desc_data, info)
+                call sm%sv%apply(done, wv(3), dzero, ty, desc_data, trans_, aux, wv(4:), info, init = 'Z')
+              else
+                call psb_geaxpby(done, x, idx_x, dzero, tx, desc_data, info)
+                call sm%sv%apply(done, tx, dzero, ty, desc_data, trans_, aux, wv(3:), info, init = 'Z')
+              end if
 
             case('Y')
               call psb_geaxpby(done, x, idx_x, dzero, tx, desc_data, info)
               call psb_geaxpby(done, y, idx_y, dzero, ty, desc_data, info)
               call psb_spmm(-done, sm%pa, ty, done, tx, desc_data, info, work = aux, trans = trans_)
               call sm%sv%apply(done, tx, dzero, ty, desc_data, trans_, aux, wv(3:), info, init = 'Y')
+              if(size(wv) >= 3) call psb_geaxpby(done, x, idx_x, dzero, wv(3), desc_data, info)
 
             case('U')
               if(.not.present(initu)) then
@@ -910,6 +924,7 @@ subroutine amg_d_jac_smoother_apply_mvect_col(alpha, sm, x, idx_x, beta, y, idx_
               call psb_geaxpby(done, initu, dzero, ty, desc_data, info)
               call psb_spmm(-done, sm%pa, ty, done, tx, desc_data, info, work = aux, trans = trans_)
               call sm%sv%apply(done, tx, dzero, ty, desc_data, trans_, aux, wv(3:), info, init = 'Y')
+              if(size(wv) >= 3) call psb_geaxpby(done, x, idx_x, dzero, wv(3), desc_data, info)
 
             case default
               call psb_errpush(psb_err_internal_error_, name, a_err = 'wrong init to smoother_apply')
@@ -921,13 +936,22 @@ subroutine amg_d_jac_smoother_apply_mvect_col(alpha, sm, x, idx_x, beta, y, idx_
             ! Compute Y(j+1) =  Y(j)+ D^(-1)*(X-A*Y(j)), 
             !  where is the diagonal and  A the matrix.
             !
-            call psb_geaxpby(done, x, idx_x, dzero, tx, desc_data, info)
-            call psb_spmm(-done, sm%pa, ty, done, tx, desc_data, info, &
-                            & work = aux, trans = trans_)
-            if(info /= psb_success_) exit
+            if(size(wv) >= 3) then
+              ! X is in WV(3): TX = -A*Y(j), then Y += D^(-1)*(X + TX) in one pass
+              call psb_spmm(-done, sm%pa, ty, dzero, tx, desc_data, info, &
+                              & work = aux, trans = trans_)
+              if(info /= psb_success_) exit
+              call ty%addmlt(n_row, smsv%dv, wv(3), tx, info)
+              if(info /= psb_success_) exit
+            else
+              call psb_geaxpby(done, x, idx_x, dzero, tx, desc_data, info)
+              call psb_spmm(-done, sm%pa, ty, done, tx, desc_data, info, &
+                              & work = aux, trans = trans_)
+              if(info /= psb_success_) exit
 
-            call sm%sv%apply(done, tx, done, ty, desc_data, trans_, aux, wv(3:), info, init = 'Y')
-            if(info /= psb_success_) exit
+              call sm%sv%apply(done, tx, done, ty, desc_data, trans_, aux, wv(3:), info, init = 'Y')
+              if(info /= psb_success_) exit
+            end if
 
             if(sm%checkres .and. (mod(i, sm%checkiter) == 0)) then
               call psb_geaxpby(done, x, idx_x, dzero, r, desc_data, info)
