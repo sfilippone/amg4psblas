@@ -1,6 +1,15 @@
 WHAT'S NEW
 
 AMG4PSBLAS
+
+Version 1.2.1
+   1. Aligned with PSBLAS 3.9.1
+   2. Introduced extended description of object size
+   3. Changed FILTER behaviour
+   4. Updated compiler detection
+   5. Improved memory usage
+   6. Fix allocation of prec data for KRM.   
+
 Version 1.2
    1. New polynomial smoothers.
    2. Introduced L1-variants
