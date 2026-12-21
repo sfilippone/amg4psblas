@@ -90,7 +90,7 @@ contains
   !  the rhs.
   !
   subroutine amg_s_gen_pde3d(ctxt,idim,a,bv,xv,desc_a,afmt,&
-       & a1,a2,a3,b1,b2,b3,c,g,info,f,amold,vmold,partition, nrl,iv)
+       & a1,a2,a3,b1,b2,b3,c,g,info,f,amold,vmold,imold,partition, nrl,iv)
     use psb_base_mod
     use psb_util_mod
 #if defined(PSB_OPENMP)
@@ -123,6 +123,7 @@ contains
     procedure(s_func_3d), optional :: f
     class(psb_s_base_sparse_mat), optional :: amold
     class(psb_s_base_vect_type), optional :: vmold
+    class(psb_i_base_vect_type), optional, intent(in) :: imold
     integer(psb_ipk_), optional :: partition, nrl,iv(:)
 
     ! Local variables.
@@ -508,7 +509,7 @@ contains
 
     call psb_barrier(ctxt)
     t1 = psb_wtime()
-    call psb_cdasb(desc_a,info)
+    call psb_cdasb(desc_a,info,mold=imold)
     tcdasb = psb_wtime()-t1
     call psb_barrier(ctxt)
     t1 = psb_wtime()
@@ -568,7 +569,7 @@ contains
   !  the rhs.
   !
   subroutine amg_s_gen_pde2d(ctxt,idim,a,bv,xv,desc_a,afmt,&
-       & a1,a2,b1,b2,c,g,info,f,amold,vmold,partition, nrl,iv)
+       & a1,a2,b1,b2,c,g,info,f,amold,vmold,imold,partition, nrl,iv)
     use psb_base_mod
     use psb_util_mod
 #if defined(PSB_OPENMP)
@@ -601,6 +602,7 @@ contains
     procedure(s_func_2d), optional :: f
     class(psb_s_base_sparse_mat), optional :: amold
     class(psb_s_base_vect_type), optional :: vmold
+    class(psb_i_base_vect_type), optional, intent(in) :: imold
     integer(psb_ipk_), optional :: partition, nrl,iv(:)
     ! Local variables.
 
@@ -950,7 +952,7 @@ contains
 
     call psb_barrier(ctxt)
     t1 = psb_wtime()
-    call psb_cdasb(desc_a,info)
+    call psb_cdasb(desc_a,info,mold=imold)
     tcdasb = psb_wtime()-t1
     call psb_barrier(ctxt)
     t1 = psb_wtime()
