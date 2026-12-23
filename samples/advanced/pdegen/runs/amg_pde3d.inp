@@ -1,6 +1,6 @@
 %%%%%%%%%%%  General  arguments % Lines starting with % are ignored.
-CSR                         ! Storage format CSR COO JAD
-0050                        ! IDIM; domain size. Linear system size is IDIM**3
+CSR                         ! Storage format CSR COO HLL ELL DIA HDIA
+0150                        ! IDIM; domain size. Linear system size is IDIM**3
 POISSON                     ! PDECOEFF: POISSON, EXP, BOX, GAUSS
 %                           ! Coefficients of the PDE
 SSTEPCG                          ! Iterative method:     BiCGSTAB BiCGSTABL BiCG CG CGS FCG GCR RGMRES RICHARDSON SSTEPCG
@@ -61,9 +61,9 @@ VCYCLE                      ! Type of multilevel CYCLE: VCYCLE WCYCLE KCYCLE MUL
 -3                          ! Max Number of levels in a multilevel preconditioner; if <0, lib default
 -3                          ! Target coarse matrix size; if <0, lib default
 -3                          ! Target coarse matrix size per process; if <0, lib default
-SMOOTHED                    ! Type of aggregation:  SMOOTHED UNSMOOTHED
-DEC                         ! Parallel aggregation: DEC, SYMDEC, COUPLED
-SOC1                        ! Aggregation measure SOC1, MATCHBOXP
+SMOOTHED                    ! Type of aggregation: SMOOTHED UNSMOOTHED
+COUPLED                     ! Parallel aggregation: DEC, SYMDEC, COUPLED
+MATCHBOXP                   ! aggregation measure SOC1, MATCHBOXP
 8                           ! Requested size of the aggregates for MATCHBOXP
 NATURAL                     ! Ordering of aggregation NATURAL DEGREE
 -1.5                        ! Coarsening ratio, if < 0 use library default

@@ -68,6 +68,7 @@ program amg_s_pde2d
   use amg_prec_mod
   use psb_linsolve_mod
   use psb_util_mod
+  use psb_ext_mod
   use data_input
   use amg_s_pde2d_poisson_mod
   use amg_s_pde2d_exp_mod
@@ -96,6 +97,19 @@ program amg_s_pde2d
   type(psb_desc_type)   :: desc_a
   ! dense vectors
   type(psb_s_vect_type) :: x,b,r
+  ! Support for multiple matrix formats
+  type(psb_s_coo_sparse_mat), target   :: acoo
+  type(psb_s_csr_sparse_mat), target   :: acsr
+  type(psb_s_ell_sparse_mat), target   :: aell
+  type(psb_s_hll_sparse_mat), target   :: ahll
+  type(psb_s_dia_sparse_mat), target   :: adia
+  type(psb_s_hdia_sparse_mat), target   :: ahdia
+  type(psb_s_base_vect_type), target   :: dvect
+  type(psb_i_base_vect_type), target   :: ivect
+  class(psb_s_base_sparse_mat), pointer :: amold => acsr
+  class(psb_s_base_vect_type), pointer :: vmold => dvect
+  class(psb_i_base_vect_type), pointer :: imold => ivect
+
   ! parallel environment
   type(psb_ctxt_type) :: ctxt
   integer(psb_ipk_)   :: iam, np, nth
@@ -256,6 +270,28 @@ program amg_s_pde2d
   call get_parms(ctxt,afmt,idim,s_choice,p_choice,pdecoeff)
 
   !
+  !  Select matrix
+  !
+  select case(psb_toupper(afmt))
+  case('ELL')
+    amold => aell
+  case('HLL')
+    amold => ahll
+  case('DIA')
+    amold => adia
+  case('HDIA')
+    amold => ahdia
+  case('CSR')
+    amold => acsr
+  case('COO')
+    amold => acoo
+  case default
+    write(*,*) 'Unknown format defaulting to CSR'
+    amold => acsr
+  end select
+
+  
+  !
   !  allocate and fill in the coefficient matrix, rhs and initial guess
   !
   call psb_barrier(ctxt)
@@ -264,25 +300,31 @@ program amg_s_pde2d
   case("POISSON")
     call amg_gen_pde2d(ctxt,idim,a,b,x,desc_a,afmt,&
          & a1_poisson,a2_poisson,&
-         & b1_poisson,b2_poisson,c_poisson,g_poisson,info)
+         & b1_poisson,b2_poisson,c_poisson,g_poisson,info, &
+         & amold=amold,vmold=vmold,imold=imold)
   case("EXP")
     call amg_gen_pde2d(ctxt,idim,a,b,x,desc_a,afmt,&
          & a1_exp,a2_exp,&
-         & b1_exp,b2_exp,c_exp,g_exp,info)
+         & b1_exp,b2_exp,c_exp,g_exp,info, &
+         & amold=amold,vmold=vmold,imold=imold)
   case("BOX")
     call amg_gen_pde2d(ctxt,idim,a,b,x,desc_a,afmt,&
          & a1_box,a2_box,&
-         & b1_box,b2_box,c_box,g_box,info)
+         & b1_box,b2_box,c_box,g_box,info, &
+         & amold=amold,vmold=vmold,imold=imold)
   case("GAUSS")
     call amg_gen_pde2d(ctxt,idim,a,b,x,desc_a,afmt,&
          & a1_gauss,a2_gauss,&
-         & b1_gauss,b2_gauss,c_gauss,g_gauss,info)
+         & b1_gauss,b2_gauss,c_gauss,g_gauss,info, &
+         & amold=amold,vmold=vmold,imold=imold)
   case default
     info=psb_err_from_subroutine_
     ch_err='amg_gen_pdecoeff'
     call psb_errpush(info,name,a_err=ch_err)
     goto 9999
   end select
+
+
   call psb_barrier(ctxt)
   tpgen = psb_wtime() - t1
   if(info /= psb_success_) then
@@ -471,7 +513,8 @@ program amg_s_pde2d
   end if
   call psb_barrier(ctxt)
   t1 = psb_wtime()
-  call prec%smoothers_build(a,desc_a,info)
+  call prec%smoothers_build(a,desc_a,info, &
+         & amold=amold,vmold=vmold,imold=imold)
   tsmth = psb_wtime()-t1
   if (info /= psb_success_) then
     call psb_errpush(psb_err_from_subroutine_,name,a_err='amg_smoothers_bld')
@@ -497,6 +540,7 @@ program amg_s_pde2d
   !
   ! iterative method parameters
   !
+  call prec%allocate_wrk(info,vmold=vmold)
   call psb_barrier(ctxt)
   t1 = psb_wtime()
   select case(psb_toupper(trim(s_choice%kmethd)))
@@ -517,7 +561,7 @@ program amg_s_pde2d
   end select
   call psb_barrier(ctxt)
   tslv = psb_wtime() - t1
-
+  call prec%deallocate_wrk(info)
   call psb_amx(ctxt,tslv)
 
   if(info /= psb_success_) then
