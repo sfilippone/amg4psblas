@@ -22,6 +22,11 @@ set(AMG_amgprec_source_files
   impl/amg_sprecinit.F90
   impl/amg_cprecinit.F90
   impl/amg_smlprec_aply.f90
+  impl/amg_smlprec_aply_a.f90
+  impl/level/amg_s_base_onelev_wrk_handle.f90
+  impl/level/amg_d_base_onelev_wrk_handle.f90
+  impl/level/amg_c_base_onelev_wrk_handle.f90
+  impl/level/amg_z_base_onelev_wrk_handle.f90
   impl/level/amg_s_base_onelev_map_rstr.F90
   impl/level/amg_c_base_onelev_csetr.f90
   impl/level/amg_d_base_onelev_map_rstr.F90
@@ -94,6 +99,7 @@ set(AMG_amgprec_source_files
   impl/amg_zfile_prec_memory_use.f90
   impl/amg_c_smoothers_bld.f90
   impl/amg_dmlprec_aply.f90
+  impl/amg_dmlprec_aply_a.f90
   impl/amg_cprecaply.f90
   impl/amg_zcprecset.F90
   impl/amg_z_smoothers_bld.f90
@@ -693,6 +699,7 @@ set(AMG_amgprec_source_files
   impl/amg_sprecset.F90
   impl/amg_dmlprec_bld.f90
   impl/amg_zmlprec_aply.f90
+  impl/amg_zmlprec_aply_a.f90
   impl/aggregator/amg_d_dec_aggregator_tprol.f90
   impl/aggregator/amg_s_parmatch_aggregator_mat_asb.F90
   impl/aggregator/amg_s_parmatch_aggregator_tprol.F90
@@ -760,6 +767,7 @@ set(AMG_amgprec_source_files
   impl/aggregator/amg_c_ptap_bld.f90
   impl/aggregator/amg_zaggrmat_nosmth_bld.f90
   impl/amg_cmlprec_aply.f90
+  impl/amg_cmlprec_aply_a.f90
   impl/amg_cmlprec_bld.f90
   amg_d_invt_solver.f90
   amg_c_id_solver.f90

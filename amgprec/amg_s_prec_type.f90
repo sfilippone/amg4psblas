@@ -105,6 +105,7 @@ module amg_s_prec_type
   contains
     procedure, pass(prec) :: psb_s_apply2_mvect_col => amg_s_apply2_mvect_col
     procedure, pass(prec) :: psb_s_apply1_mvect_col => amg_s_apply1_mvect_col
+    procedure, pass(prec) :: psb_s_apply2_mvect     => amg_s_apply2_mvect
     procedure, pass(prec) :: psb_s_apply2_vect      => amg_s_apply2_vect
     procedure, pass(prec) :: psb_s_apply1_vect      => amg_s_apply1_vect
     procedure, pass(prec) :: psb_s_apply2v          => amg_s_apply2v
@@ -819,6 +820,30 @@ contains
   !
   ! Top level methods.
   !
+  subroutine amg_s_apply2_mvect(prec, x, y, desc_data, info, trans, work)
+    use psb_base_mod, only : psb_err_invalid_mvect_size_
+    implicit none
+    class(amg_sprec_type), intent(inout)      :: prec
+    type(psb_s_multivect_type), intent(inout) :: x, y
+    type(psb_desc_type), intent(in)           :: desc_data
+    integer(psb_ipk_), intent(out)            :: info
+    character(len=1), optional                      :: trans
+    real(psb_spk_), intent(inout), optional, target :: work(:)
+    integer(psb_ipk_) :: j, ncols
+
+    ncols = x%get_ncols()
+    if (ncols < 1 .or. ncols /= y%get_ncols()) then
+      info = psb_err_invalid_mvect_size_
+      return
+    end if
+
+    ! Reuse the hierarchy and its workspace for each right-hand side.
+    do j = 1, ncols
+      call prec%apply(x, j, y, j, desc_data, info, trans, work)
+      if (info /= psb_success_) return
+    end do
+  end subroutine amg_s_apply2_mvect
+
   subroutine amg_s_apply2_mvect_col(prec, x, idx_x, y, idx_y, desc_data, info, trans, work)
     implicit none
     class(amg_sprec_type), intent(inout)      :: prec
