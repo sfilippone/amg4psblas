@@ -106,9 +106,9 @@ program amg_d_pde2d
   type(psb_d_hdia_sparse_mat), target   :: ahdia
   type(psb_d_base_vect_type), target   :: dvect
   type(psb_i_base_vect_type), target   :: ivect
-  class(psb_d_base_sparse_mat), pointer :: amold => acsr
-  class(psb_d_base_vect_type), pointer :: vmold => dvect
-  class(psb_i_base_vect_type), pointer :: imold => ivect
+  class(psb_d_base_sparse_mat), pointer :: amold
+  class(psb_d_base_vect_type), pointer :: vmold 
+  class(psb_i_base_vect_type), pointer :: imold 
 
   ! parallel environment
   type(psb_ctxt_type) :: ctxt
@@ -272,6 +272,9 @@ program amg_d_pde2d
   !
   !  Select matrix
   !
+  amold => acsr
+  vmold => dvect
+  imold => ivect
   select case(psb_toupper(afmt))
   case('ELL')
     amold => aell
