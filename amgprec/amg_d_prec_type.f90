@@ -106,6 +106,8 @@ module amg_d_prec_type
     procedure, pass(prec) :: psb_d_apply2_mvect_col => amg_d_apply2_mvect_col
     procedure, pass(prec) :: psb_d_apply1_mvect_col => amg_d_apply1_mvect_col
     procedure, pass(prec) :: psb_d_apply2_mvect     => amg_d_apply2_mvect
+    procedure, pass(prec) :: psb_d_apply1_mvect     => amg_d_apply1_mvect
+    procedure, pass(prec) :: allocate_block_wrk      => amg_d_allocate_block_wrk
     procedure, pass(prec) :: psb_d_apply2_vect      => amg_d_apply2_vect
     procedure, pass(prec) :: psb_d_apply1_vect      => amg_d_apply1_vect
     procedure, pass(prec) :: psb_d_apply2v          => amg_d_apply2v
@@ -219,6 +221,17 @@ module amg_d_prec_type
       real(psb_dpk_), intent(inout), optional, target :: work(:)
     end subroutine amg_dprecaply2_mvect_col
 
+    subroutine amg_dprecaply2_mvect(prec, x, y, desc_data, info, trans, work)
+      import :: psb_dspmat_type, psb_desc_type, psb_dpk_, psb_ipk_, &
+              & psb_d_vect_type, psb_d_multivect_type, amg_dprec_type
+      type(amg_dprec_type), intent(inout)       :: prec
+      type(psb_d_multivect_type), intent(inout) :: x, y
+      type(psb_desc_type), intent(in)           :: desc_data
+      integer(psb_ipk_), intent(out)            :: info
+      character(len=1), optional                      :: trans
+      real(psb_dpk_), intent(inout), optional, target :: work(:)
+    end subroutine amg_dprecaply2_mvect
+
     subroutine amg_dprecaply1_mvect_col(prec, x, idx_x, desc_data, info, trans, work)
       import :: psb_dspmat_type, psb_desc_type, psb_dpk_, psb_ipk_, &
               & psb_d_vect_type, psb_d_multivect_type, amg_dprec_type
@@ -230,6 +243,17 @@ module amg_d_prec_type
       character(len=1), optional                      :: trans
       real(psb_dpk_), intent(inout), optional, target :: work(:)
     end subroutine amg_dprecaply1_mvect_col
+
+    subroutine amg_dprecaply1_mvect(prec, x, desc_data, info, trans, work)
+      import :: psb_dspmat_type, psb_desc_type, psb_dpk_, psb_ipk_, &
+              & psb_d_vect_type, psb_d_multivect_type, amg_dprec_type
+      type(amg_dprec_type), intent(inout)       :: prec
+      type(psb_d_multivect_type), intent(inout) :: x
+      type(psb_desc_type), intent(in)           :: desc_data
+      integer(psb_ipk_), intent(out)            :: info
+      character(len=1), optional                      :: trans
+      real(psb_dpk_), intent(inout), optional, target :: work(:)
+    end subroutine amg_dprecaply1_mvect
 
     subroutine amg_dprecaply2_vect(prec, x, y, desc_data, info, trans, work)
       import :: psb_dspmat_type, psb_desc_type, &
@@ -821,7 +845,6 @@ contains
   ! Top level methods.
   !
   subroutine amg_d_apply2_mvect(prec, x, y, desc_data, info, trans, work)
-    use psb_base_mod, only : psb_err_invalid_mvect_size_
     implicit none
     class(amg_dprec_type), intent(inout)      :: prec
     type(psb_d_multivect_type), intent(inout) :: x, y
@@ -829,20 +852,59 @@ contains
     integer(psb_ipk_), intent(out)            :: info
     character(len=1), optional                      :: trans
     real(psb_dpk_), intent(inout), optional, target :: work(:)
-    integer(psb_ipk_) :: j, ncols
 
-    ncols = x%get_ncols()
-    if (ncols < 1 .or. ncols /= y%get_ncols()) then
-      info = psb_err_invalid_mvect_size_
-      return
-    end if
+    integer(psb_ipk_) :: err_act
+    character(len=20) :: name = 'd_prec_apply'
 
-    ! Reuse the hierarchy and its workspace for each right-hand side.
-    do j = 1, ncols
-      call prec%apply(x, j, y, j, desc_data, info, trans, work)
-      if (info /= psb_success_) return
-    end do
+    call psb_erractionsave(err_act)
+
+    select type(prec)
+      type is (amg_dprec_type)
+        call amg_precapply(prec, x, y, desc_data, info, trans, work)
+
+      class default
+        info = psb_err_missing_override_method_
+        call psb_errpush(info, name)
+        goto 9999
+    end select
+
+    call psb_erractionrestore(err_act)
+    return
+
+  9999 call psb_error_handler(err_act)
+    return
   end subroutine amg_d_apply2_mvect
+
+  subroutine amg_d_apply1_mvect(prec, x, desc_data, info, trans, work)
+    implicit none
+    class(amg_dprec_type), intent(inout)      :: prec
+    type(psb_d_multivect_type), intent(inout) :: x
+    type(psb_desc_type), intent(in)           :: desc_data
+    integer(psb_ipk_), intent(out)            :: info
+    character(len=1), optional                      :: trans
+    real(psb_dpk_), intent(inout), optional, target :: work(:)
+
+    integer(psb_ipk_) :: err_act
+    character(len=20) :: name = 'd_prec_apply'
+
+    call psb_erractionsave(err_act)
+
+    select type(prec)
+      type is (amg_dprec_type)
+        call amg_precapply(prec, x, desc_data, info, trans, work)
+
+      class default
+        info = psb_err_missing_override_method_
+        call psb_errpush(info, name)
+        goto 9999
+    end select
+
+    call psb_erractionrestore(err_act)
+    return
+
+  9999 call psb_error_handler(err_act)
+    return
+  end subroutine amg_d_apply1_mvect
 
   subroutine amg_d_apply2_mvect_col(prec, x, idx_x, y, idx_y, desc_data, info, trans, work)
     implicit none
@@ -1221,6 +1283,50 @@ contains
   9999 call psb_error_handler(err_act)
     return
   end subroutine amg_d_allocate_wrk
+
+  subroutine amg_d_allocate_block_wrk(prec, info, ncols, mvmold, vmold)
+    use psb_base_mod
+    implicit none
+    class(amg_dprec_type), intent(inout) :: prec
+    integer(psb_ipk_), intent(out) :: info
+    integer(psb_ipk_), intent(in) :: ncols
+    class(psb_d_base_multivect_type), intent(in) :: mvmold
+    class(psb_d_base_vect_type), optional, intent(in) :: vmold
+    integer(psb_ipk_) :: level, i, nw, ierr
+
+    info = psb_err_invalid_mvect_size_
+    if (ncols < 1) return
+    info = psb_err_invalid_input_
+    if (.not.allocated(prec%precv)) return
+    info = psb_success_
+    if (.not.prec%is_allocated_wrk()) call prec%allocate_wrk(info, vmold=vmold)
+    if (info /= psb_success_) return
+
+    do level = 1, prec%get_nlevs()
+      associate(lv => prec%precv(level), wk => prec%precv(level)%wrk)
+        if (.not.lv%base_desc%is_valid()) cycle
+        nw = 4 + size(wk%wv)
+        if (allocated(wk%mv)) then
+          if (size(wk%mv) == nw .and. wk%mv(1)%get_ncols() == ncols .and. &
+            & same_type_as(wk%mv(1)%v,mvmold)) cycle
+          call wk%free_block(info)
+          if (info /= psb_success_) return
+        end if
+        allocate(wk%mv(nw),stat=info)
+        if (info /= psb_success_) then
+          info = psb_err_alloc_dealloc_
+          return
+        end if
+        do i = 1, nw
+          call psb_geasb(wk%mv(i),lv%base_desc,info,n=ncols,mold=mvmold,scratch=.true.)
+          if (info /= psb_success_) then
+            call wk%free_block(ierr)
+            return
+          end if
+        end do
+      end associate
+    end do
+  end subroutine amg_d_allocate_block_wrk
 
   subroutine amg_d_free_wrk(prec, info)
     use psb_base_mod

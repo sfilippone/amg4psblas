@@ -129,6 +129,21 @@ module amg_z_inner_mod
       complex(psb_dpk_), target                    :: work(:)
       integer(psb_ipk_), intent(out)            :: info
     end subroutine amg_zmlprec_aply_mvect_col
+
+    subroutine amg_zmlprec_aply_mvect(alpha, p, x, beta, y, desc_data, trans, work, info)
+      import :: psb_zspmat_type, psb_desc_type, psb_dpk_, psb_ipk_, &
+                & psb_z_vect_type, psb_z_multivect_type
+      import :: amg_zprec_type
+      implicit none
+      complex(psb_dpk_), intent(in)                :: alpha, beta
+      type(amg_zprec_type), intent(inout)       :: p
+      type(psb_z_multivect_type), intent(inout) :: x
+      type(psb_z_multivect_type), intent(inout) :: y
+      type(psb_desc_type), intent(in)           :: desc_data
+      character, intent(in)                     :: trans
+      complex(psb_dpk_), target                    :: work(:)
+      integer(psb_ipk_), intent(out)            :: info
+    end subroutine amg_zmlprec_aply_mvect
   end interface amg_mlprec_aply
  
   interface amg_map_to_tprol

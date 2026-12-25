@@ -348,3 +348,23 @@ subroutine amg_d_diag_solver_apply_mvect_col(alpha, sv, x, idx_x, beta, y, idx_y
 9999 call psb_error_handler(err_act)
   return
 end subroutine amg_d_diag_solver_apply_mvect_col
+
+subroutine amg_d_diag_solver_apply_mvect(alpha, sv, x, beta, y, &
+              & desc_data, trans, work, wv, info, init, initu)
+  use psb_base_mod
+  use amg_d_diag_solver, amg_protect_name => amg_d_diag_solver_apply_mvect
+  implicit none
+  real(psb_dpk_), intent(in)                     :: alpha, beta
+  class(amg_d_diag_solver_type), intent(inout)  :: sv
+  type(psb_d_multivect_type), intent(inout)          :: x, y
+  type(psb_desc_type), intent(in)               :: desc_data
+  character(len=1), intent(in)                   :: trans
+  real(psb_dpk_), target, intent(inout)         :: work(:)
+  type(psb_d_multivect_type), intent(inout)          :: wv(:)
+  integer(psb_ipk_), intent(out)                :: info
+  character, intent(in), optional                 :: init
+  type(psb_d_multivect_type), intent(inout), optional  :: initu
+
+  call y%mlt(desc_data%get_local_rows(),alpha,sv%dv,x,beta,info,conjgx=trans)
+
+end subroutine amg_d_diag_solver_apply_mvect

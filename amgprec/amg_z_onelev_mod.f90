@@ -143,7 +143,11 @@ module amg_z_onelev_mod
     complex(psb_dpk_), allocatable  :: tx(:), ty(:), x2l(:), y2l(:)
     type(psb_z_vect_type)  :: vtx, vty, vx2l, vy2l
     type(psb_z_vect_type), allocatable :: wv(:)
+    ! Block right-hand side, correction, residual, transfer and smoother work.
+    ! Only a whole-multivector application allocates this array.
+    type(psb_z_multivect_type), allocatable :: mv(:)
   contains
+    procedure, pass(wk) :: free_block => z_wrk_free_block
     procedure, pass(wk) :: alloc      => z_wrk_alloc
     procedure, pass(wk) :: free       => z_wrk_free
     procedure, pass(wk) :: clone      => z_wrk_clone
@@ -151,7 +155,7 @@ module amg_z_onelev_mod
     procedure, pass(wk) :: cnv        => z_wrk_cnv
     procedure, pass(wk) :: sizeof     => z_wrk_sizeof
   end type amg_zmlprec_wrk_type
-  private :: z_wrk_alloc, z_wrk_free, &
+  private :: z_wrk_free_block, z_wrk_alloc, z_wrk_free, &
        & z_wrk_clone, z_wrk_move_alloc, z_wrk_cnv, z_wrk_sizeof
 
   !
@@ -236,9 +240,11 @@ module amg_z_onelev_mod
     procedure, pass(lv) :: map_rstr_a => amg_z_base_onelev_map_rstr_a
     procedure, pass(lv) :: map_prol_a => amg_z_base_onelev_map_prol_a
     procedure, pass(lv) :: map_rstr_v => amg_z_base_onelev_map_rstr_v
+    procedure, pass(lv) :: map_rstr_mv => amg_z_base_onelev_map_rstr_mv
     procedure, pass(lv) :: map_prol_v => amg_z_base_onelev_map_prol_v
-    generic, public     :: map_rstr => map_rstr_a, map_rstr_v
-    generic, public     :: map_prol => map_prol_a, map_prol_v
+    procedure, pass(lv) :: map_prol_mv => amg_z_base_onelev_map_prol_mv
+    generic, public     :: map_rstr => map_rstr_a, map_rstr_v, map_rstr_mv
+    generic, public     :: map_prol => map_prol_a, map_prol_v, map_prol_mv
   end type amg_z_onelev_type
 
   type amg_z_onelev_node
@@ -436,6 +442,16 @@ module amg_z_onelev_mod
       complex(psb_dpk_), optional          :: work(:)
       type(psb_z_vect_type), optional, target, intent(inout)  :: vtx,vty
     end subroutine amg_z_base_onelev_map_rstr_v
+    module subroutine amg_z_base_onelev_map_rstr_mv(lv,alpha,vect_u,beta,vect_v,info,&
+         & work,vtx,vty)
+      implicit none
+      class(amg_z_onelev_type), target, intent(inout) :: lv
+      complex(psb_dpk_), intent(in)           :: alpha, beta
+      type(psb_z_multivect_type), intent(inout) :: vect_u, vect_v
+      integer(psb_ipk_), intent(out)       :: info
+      complex(psb_dpk_), optional          :: work(:)
+      type(psb_z_multivect_type), optional, target, intent(inout)  :: vtx,vty
+    end subroutine amg_z_base_onelev_map_rstr_mv
   end interface
 
   interface
@@ -459,6 +475,16 @@ module amg_z_onelev_mod
       complex(psb_dpk_), optional          :: work(:)
       type(psb_z_vect_type), optional, target, intent(inout)  :: vtx,vty
     end subroutine amg_z_base_onelev_map_prol_v
+    module subroutine amg_z_base_onelev_map_prol_mv(lv,alpha,vect_v,beta,vect_u,info,&
+         & work,vtx,vty)
+      implicit none
+      class(amg_z_onelev_type), target, intent(inout) :: lv
+      complex(psb_dpk_), intent(in)           :: alpha, beta
+      type(psb_z_multivect_type), intent(inout) :: vect_u, vect_v
+      integer(psb_ipk_), intent(out)       :: info
+      complex(psb_dpk_), optional          :: work(:)
+      type(psb_z_multivect_type), optional, target, intent(inout)  :: vtx,vty
+    end subroutine amg_z_base_onelev_map_prol_mv
   end interface
 
   interface 
@@ -515,6 +541,13 @@ module amg_z_onelev_mod
       class(amg_zmlprec_wrk_type), target, intent(inout) :: wk
       integer(psb_ipk_), intent(out)                    :: info
     end subroutine z_wrk_free
+
+    module  subroutine z_wrk_free_block(wk,info)
+      Implicit None
+      ! Arguments
+      class(amg_zmlprec_wrk_type), target, intent(inout) :: wk
+      integer(psb_ipk_), intent(out)                    :: info
+    end subroutine z_wrk_free_block
   end interface
 
   interface 

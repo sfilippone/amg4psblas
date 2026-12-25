@@ -2761,3 +2761,162 @@ contains
     return
   end subroutine amg_cinneritkcycle
 end subroutine amg_cmlprec_aply_mvect_col
+
+subroutine amg_cmlprec_aply_mvect(alpha, p, x, beta, y, desc_data, trans, work, info)
+  use psb_base_mod
+  use amg_base_prec_type
+  use amg_c_inner_mod, amg_protect_name => amg_cmlprec_aply_mvect
+  implicit none
+  complex(psb_spk_), intent(in)                :: alpha, beta
+  type(amg_cprec_type), intent(inout)       :: p
+  type(psb_c_multivect_type), intent(inout) :: x
+  type(psb_c_multivect_type), intent(inout) :: y
+  type(psb_desc_type), intent(in)           :: desc_data
+  character, intent(in)                     :: trans
+  complex(psb_spk_), target                    :: work(:)
+  integer(psb_ipk_), intent(out)            :: info
+
+  integer(psb_ipk_) :: isweep, nlev, nsweeps
+  complex(psb_spk_) :: beta_
+  character :: op
+  logical :: adjoint
+
+  call p%allocate_block_wrk(info,x%get_ncols(),x%v)
+  if (info /= psb_success_) return
+  nlev = p%get_nlevs()
+  if ((nlev == 1).and.(.not.allocated(p%precv(1)%sm2a))) then
+    associate (lv => p%precv(1))
+      nsweeps = max(lv%parms%sweeps_pre,lv%parms%sweeps_post)
+      call lv%sm%apply(alpha,x,beta,y,desc_data,trans,nsweeps,work,lv%wrk%mv(5:),info)
+    end associate
+    return
+  end if
+
+  nsweeps = 1
+  if (nlev > 1) nsweeps = max(ione,p%outer_sweeps)
+  op = trans
+  adjoint = .false.
+  ! Galerkin restriction uses P**T. Apply M**H x = conjg(M**T conjg(x))
+  ! so that the adjoint includes both grid transfers and the smoothers.
+  adjoint = (trans == 'C')
+  if (adjoint) op = 'T'
+  beta_ = beta
+  associate (lv => p%precv(1), rhs => p%precv(1)%wrk%mv(1), sol => p%precv(1)%wrk%mv(2), &
+       & res => p%precv(1)%wrk%mv(3), unit => p%precv(1)%wrk%vtx, nr => desc_data%get_local_rows())
+    ! A unit diagonal lets the local PSBLAS product conjugate the block.
+    if (adjoint) call unit%set(cone)
+    do isweep = 1, nsweeps
+      if (adjoint) then
+        call rhs%mlt(nr,cone,unit,x,czero,info,conjgy='C')
+        if (info /= psb_success_) return
+        if (isweep > 1) then
+          call res%mlt(nr,cone,unit,y,czero,info,conjgy='C')
+          if (info /= psb_success_) return
+          call psb_spmm(-cone,lv%base_a,res,cone,rhs,desc_data,info,trans=op,work=work)
+        end if
+      else
+        call psb_geaxpby(cone,x,czero,rhs,desc_data,info)
+        if (info /= psb_success_) return
+        if (isweep > 1) call psb_spmm(-cone,lv%base_a,y,cone,rhs,desc_data,info,trans=op,work=work)
+      end if
+      if (info /= psb_success_) return
+      call inner_ml_aply(ione,op)
+      if (info /= psb_success_) return
+      if (adjoint) then
+        call y%mlt(nr,alpha,unit,sol,beta_,info,conjgy='C')
+      else
+        call psb_geaxpby(alpha,sol,beta_,y,desc_data,info)
+      end if
+      if (info /= psb_success_) return
+      beta_ = cone
+    end do
+  end associate
+
+contains
+
+  recursive subroutine inner_ml_aply(level,trans)
+    integer(psb_ipk_), intent(in) :: level
+    character, intent(in) :: trans
+    integer(psb_ipk_) :: pre, post, k, visits
+    logical :: additive
+
+    associate (lv => p%precv(level), desc => p%precv(level)%base_desc, &
+         & rhs => p%precv(level)%wrk%mv(1), sol => p%precv(level)%wrk%mv(2), &
+         & res => p%precv(level)%wrk%mv(3), tmp => p%precv(level)%wrk%mv(4), &
+         & wv => p%precv(level)%wrk%mv(5:))
+      pre = lv%parms%sweeps_pre
+      post = lv%parms%sweeps_post
+      additive = (lv%parms%ml_cycle == amg_add_ml_)
+
+      if ((level == nlev).or.additive) then
+        if (allocated(lv%sm2a).and.(additive.or.(nlev == 1))) then
+          call psb_geaxpby(cone,rhs,czero,sol,desc,info)
+          if (info /= psb_success_) return
+          do k = 1, max(pre,post)
+            if ((trans == 'N').or.(nlev > 1)) then
+              call lv%sm%apply(cone,sol,czero,res,desc,trans,ione,work,wv,info,init='Z')
+              if (info /= psb_success_) return
+              call lv%sm2a%apply(cone,res,czero,sol,desc,trans,ione,work,wv,info,init='Z')
+            else
+              call lv%sm2a%apply(cone,sol,czero,res,desc,trans,ione,work,wv,info,init='Z')
+              if (info /= psb_success_) return
+              call lv%sm%apply(cone,res,czero,sol,desc,trans,ione,work,wv,info,init='Z')
+            end if
+            if (info /= psb_success_) return
+          end do
+        else
+          call lv%sm%apply(cone,rhs,czero,sol,desc,trans,pre,work,wv,info,init='Z')
+        end if
+        if ((info /= psb_success_).or.(level == nlev)) return
+      else
+        if (trans /= 'N') then
+          pre = lv%parms%sweeps_post
+          post = lv%parms%sweeps_pre
+        end if
+        if (pre == 0) then
+          call sol%zero()
+        else if (trans == 'N') then
+          call lv%sm%apply(cone,rhs,czero,sol,desc,trans,pre,work,wv,info,init='Z')
+        else
+          call lv%sm2%apply(cone,rhs,czero,sol,desc,trans,pre,work,wv,info,init='Z')
+        end if
+        if (info /= psb_success_) return
+      end if
+
+      ! One restriction and prolongation of all right-hand sides per visit.
+      visits = merge(2,1,lv%parms%ml_cycle == amg_wcycle_ml_)
+      associate (coarse => p%precv(level+1), crhs => p%precv(level+1)%wrk%mv(1), &
+           & csol => p%precv(level+1)%wrk%mv(2), ctmp => p%precv(level+1)%wrk%mv(4))
+        do k = 1, visits
+          if (additive.or.((pre == 0).and.(k == 1))) then
+            call coarse%map_rstr(cone,rhs,czero,crhs,info,work,vtx=tmp,vty=ctmp)
+          else
+            call psb_geaxpby(cone,rhs,czero,res,desc,info)
+            if (info /= psb_success_) return
+            call psb_spmm(-cone,lv%base_a,sol,cone,res,desc,info,work=work,trans=trans)
+            if (info /= psb_success_) return
+            call coarse%map_rstr(cone,res,czero,crhs,info,work,vtx=tmp,vty=ctmp)
+          end if
+          if (info /= psb_success_) return
+          call inner_ml_aply(level+1,trans)
+          if (info /= psb_success_) return
+          call coarse%map_prol(cone,csol,cone,sol,info,work,vtx=ctmp,vty=tmp)
+          if (info /= psb_success_) return
+        end do
+      end associate
+
+      if ((.not.additive).and.(post > 0)) then
+        call psb_geaxpby(cone,rhs,czero,res,desc,info)
+        if (info /= psb_success_) return
+        call psb_spmm(-cone,lv%base_a,sol,cone,res,desc,info,work=work,trans=trans)
+        if (info /= psb_success_) return
+        if (trans == 'N') then
+          call lv%sm2%apply(cone,res,cone,sol,desc,trans,post,work,wv,info,init='Z')
+        else
+          call lv%sm%apply(cone,res,cone,sol,desc,trans,post,work,wv,info,init='Z')
+        end if
+      end if
+    end associate
+  end subroutine inner_ml_aply
+
+end subroutine amg_cmlprec_aply_mvect

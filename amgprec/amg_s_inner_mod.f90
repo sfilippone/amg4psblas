@@ -129,6 +129,21 @@ module amg_s_inner_mod
       real(psb_spk_), target                    :: work(:)
       integer(psb_ipk_), intent(out)            :: info
     end subroutine amg_smlprec_aply_mvect_col
+
+    subroutine amg_smlprec_aply_mvect(alpha, p, x, beta, y, desc_data, trans, work, info)
+      import :: psb_sspmat_type, psb_desc_type, psb_spk_, psb_ipk_, &
+                & psb_s_vect_type, psb_s_multivect_type
+      import :: amg_sprec_type
+      implicit none
+      real(psb_spk_), intent(in)                :: alpha, beta
+      type(amg_sprec_type), intent(inout)       :: p
+      type(psb_s_multivect_type), intent(inout) :: x
+      type(psb_s_multivect_type), intent(inout) :: y
+      type(psb_desc_type), intent(in)           :: desc_data
+      character, intent(in)                     :: trans
+      real(psb_spk_), target                    :: work(:)
+      integer(psb_ipk_), intent(out)            :: info
+    end subroutine amg_smlprec_aply_mvect
   end interface amg_mlprec_aply
  
   interface amg_map_to_tprol

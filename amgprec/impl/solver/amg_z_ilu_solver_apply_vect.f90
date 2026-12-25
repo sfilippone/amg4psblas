@@ -192,3 +192,49 @@ subroutine amg_z_ilu_solver_apply_vect(alpha,sv,x,beta,y,desc_data,&
   return
 
 end subroutine amg_z_ilu_solver_apply_vect
+
+subroutine amg_z_ilu_solver_apply_mvect(alpha,sv,x,beta,y,desc_data,&
+     & trans,work,wv,info,init,initu)
+  use psb_base_mod
+  use amg_z_ilu_solver, amg_protect_name => amg_z_ilu_solver_apply_mvect
+  implicit none
+  type(psb_desc_type), intent(in)             :: desc_data
+  class(amg_z_ilu_solver_type), intent(inout) :: sv
+  type(psb_z_multivect_type),intent(inout)         :: x
+  type(psb_z_multivect_type),intent(inout)         :: y
+  complex(psb_dpk_),intent(in)                    :: alpha,beta
+  character(len=1),intent(in)                   :: trans
+  complex(psb_dpk_),target, intent(inout)         :: work(:)
+  type(psb_z_multivect_type),intent(inout)         :: wv(:)
+  integer(psb_ipk_), intent(out)                :: info
+  character, intent(in), optional                :: init
+  type(psb_z_multivect_type),intent(inout), optional   :: initu
+
+  integer(psb_ipk_) :: nrow
+
+  nrow = desc_data%get_local_rows()
+  if (size(wv) < 2) then
+    info = psb_err_internal_error_
+    return
+  end if
+  associate (tx => wv(1),ty => wv(2))
+    if (trans == 'N') then
+      call psb_spsm(zone,sv%l,x,zzero,tx,desc_data,info, &
+           & trans=trans,scale='U',choice=psb_none_,work=work)
+    else
+      call psb_spsm(zone,sv%u,x,zzero,tx,desc_data,info, &
+           & trans=trans,scale='U',choice=psb_none_,work=work)
+    end if
+    if (info /= psb_success_) return
+    call ty%mlt(nrow,zone,sv%dv,tx,zzero,info,conjgx=trans)
+    if (info /= psb_success_) return
+    if (trans == 'N') then
+      call psb_spsm(alpha,sv%u,ty,beta,y,desc_data,info, &
+           & trans=trans,scale='U',choice=psb_none_,work=work)
+    else
+      call psb_spsm(alpha,sv%l,ty,beta,y,desc_data,info, &
+           & trans=trans,scale='U',choice=psb_none_,work=work)
+    end if
+  end associate
+
+end subroutine amg_z_ilu_solver_apply_mvect

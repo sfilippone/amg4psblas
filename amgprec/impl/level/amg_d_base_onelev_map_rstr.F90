@@ -147,4 +147,21 @@ contains
     end if
 
   end subroutine amg_d_base_onelev_map_rstr_a
+  module subroutine amg_d_base_onelev_map_rstr_mv(lv,alpha,vect_u,beta,vect_v,info,&
+       & work,vtx,vty)
+    implicit none
+    class(amg_d_onelev_type), target, intent(inout) :: lv
+    real(psb_dpk_), intent(in)           :: alpha, beta
+    type(psb_d_multivect_type), intent(inout) :: vect_u, vect_v
+    integer(psb_ipk_), intent(out)       :: info
+    real(psb_dpk_), optional          :: work(:)
+    type(psb_d_multivect_type), optional, target, intent(inout)  :: vtx,vty
+
+    if (lv%remap_data%ac_pre_remap%is_asb()) then
+      info = psb_err_invalid_input_
+      return
+    end if
+    call lv%linmap%map_U2V(alpha,vect_u,beta,vect_v,info,work=work,vtx=vtx,vty=vty)
+  end subroutine amg_d_base_onelev_map_rstr_mv
+
 end submodule amg_d_base_onelev_map_rstr_impl

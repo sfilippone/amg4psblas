@@ -143,7 +143,11 @@ module amg_c_onelev_mod
     complex(psb_spk_), allocatable  :: tx(:), ty(:), x2l(:), y2l(:)
     type(psb_c_vect_type)  :: vtx, vty, vx2l, vy2l
     type(psb_c_vect_type), allocatable :: wv(:)
+    ! Block right-hand side, correction, residual, transfer and smoother work.
+    ! Only a whole-multivector application allocates this array.
+    type(psb_c_multivect_type), allocatable :: mv(:)
   contains
+    procedure, pass(wk) :: free_block => c_wrk_free_block
     procedure, pass(wk) :: alloc      => c_wrk_alloc
     procedure, pass(wk) :: free       => c_wrk_free
     procedure, pass(wk) :: clone      => c_wrk_clone
@@ -151,7 +155,7 @@ module amg_c_onelev_mod
     procedure, pass(wk) :: cnv        => c_wrk_cnv
     procedure, pass(wk) :: sizeof     => c_wrk_sizeof
   end type amg_cmlprec_wrk_type
-  private :: c_wrk_alloc, c_wrk_free, &
+  private :: c_wrk_free_block, c_wrk_alloc, c_wrk_free, &
        & c_wrk_clone, c_wrk_move_alloc, c_wrk_cnv, c_wrk_sizeof
 
   !
@@ -236,9 +240,11 @@ module amg_c_onelev_mod
     procedure, pass(lv) :: map_rstr_a => amg_c_base_onelev_map_rstr_a
     procedure, pass(lv) :: map_prol_a => amg_c_base_onelev_map_prol_a
     procedure, pass(lv) :: map_rstr_v => amg_c_base_onelev_map_rstr_v
+    procedure, pass(lv) :: map_rstr_mv => amg_c_base_onelev_map_rstr_mv
     procedure, pass(lv) :: map_prol_v => amg_c_base_onelev_map_prol_v
-    generic, public     :: map_rstr => map_rstr_a, map_rstr_v
-    generic, public     :: map_prol => map_prol_a, map_prol_v
+    procedure, pass(lv) :: map_prol_mv => amg_c_base_onelev_map_prol_mv
+    generic, public     :: map_rstr => map_rstr_a, map_rstr_v, map_rstr_mv
+    generic, public     :: map_prol => map_prol_a, map_prol_v, map_prol_mv
   end type amg_c_onelev_type
 
   type amg_c_onelev_node
@@ -436,6 +442,16 @@ module amg_c_onelev_mod
       complex(psb_spk_), optional          :: work(:)
       type(psb_c_vect_type), optional, target, intent(inout)  :: vtx,vty
     end subroutine amg_c_base_onelev_map_rstr_v
+    module subroutine amg_c_base_onelev_map_rstr_mv(lv,alpha,vect_u,beta,vect_v,info,&
+         & work,vtx,vty)
+      implicit none
+      class(amg_c_onelev_type), target, intent(inout) :: lv
+      complex(psb_spk_), intent(in)           :: alpha, beta
+      type(psb_c_multivect_type), intent(inout) :: vect_u, vect_v
+      integer(psb_ipk_), intent(out)       :: info
+      complex(psb_spk_), optional          :: work(:)
+      type(psb_c_multivect_type), optional, target, intent(inout)  :: vtx,vty
+    end subroutine amg_c_base_onelev_map_rstr_mv
   end interface
 
   interface
@@ -459,6 +475,16 @@ module amg_c_onelev_mod
       complex(psb_spk_), optional          :: work(:)
       type(psb_c_vect_type), optional, target, intent(inout)  :: vtx,vty
     end subroutine amg_c_base_onelev_map_prol_v
+    module subroutine amg_c_base_onelev_map_prol_mv(lv,alpha,vect_v,beta,vect_u,info,&
+         & work,vtx,vty)
+      implicit none
+      class(amg_c_onelev_type), target, intent(inout) :: lv
+      complex(psb_spk_), intent(in)           :: alpha, beta
+      type(psb_c_multivect_type), intent(inout) :: vect_u, vect_v
+      integer(psb_ipk_), intent(out)       :: info
+      complex(psb_spk_), optional          :: work(:)
+      type(psb_c_multivect_type), optional, target, intent(inout)  :: vtx,vty
+    end subroutine amg_c_base_onelev_map_prol_mv
   end interface
 
   interface 
@@ -515,6 +541,13 @@ module amg_c_onelev_mod
       class(amg_cmlprec_wrk_type), target, intent(inout) :: wk
       integer(psb_ipk_), intent(out)                    :: info
     end subroutine c_wrk_free
+
+    module  subroutine c_wrk_free_block(wk,info)
+      Implicit None
+      ! Arguments
+      class(amg_cmlprec_wrk_type), target, intent(inout) :: wk
+      integer(psb_ipk_), intent(out)                    :: info
+    end subroutine c_wrk_free_block
   end interface
 
   interface 

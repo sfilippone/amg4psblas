@@ -165,6 +165,21 @@ contains
   end subroutine s_inner_do_wrk_alloc
   
   
+  module subroutine s_wrk_free_block(wk,info)
+    implicit none
+    class(amg_smlprec_wrk_type), target, intent(inout) :: wk
+    integer(psb_ipk_), intent(out) :: info
+    integer(psb_ipk_) :: i
+
+    info = psb_success_
+    if (.not.allocated(wk%mv)) return
+    do i = 1, size(wk%mv)
+      if (allocated(wk%mv(i)%v)) call wk%mv(i)%free(info)
+      if (info /= psb_success_) return
+    end do
+    deallocate(wk%mv,stat=info)
+  end subroutine s_wrk_free_block
+
   module subroutine s_wrk_free(wk,info)
 
     Implicit None
@@ -176,6 +191,8 @@ contains
     integer(psb_ipk_) :: i
     info = psb_success_
 
+    call wk%free_block(info)
+    if (info /= psb_success_) return
     if (allocated(wk%tx)) deallocate(wk%tx, stat=info)
     if (allocated(wk%ty)) deallocate(wk%ty, stat=info)
     if (allocated(wk%x2l)) deallocate(wk%x2l, stat=info)
@@ -204,6 +221,9 @@ contains
     integer(psb_ipk_) :: i
     info = psb_success_
 
+    ! Scratch is recreated with the next caller's multivector mold.
+    call wkout%free_block(info)
+    if (info /= psb_success_) return
     call psb_safe_ab_cpy(wk%tx,wkout%tx,info)
     call psb_safe_ab_cpy(wk%ty,wkout%ty,info)
     call psb_safe_ab_cpy(wk%x2l,wkout%x2l,info)
@@ -243,6 +263,7 @@ contains
     call move_alloc(wk%vx2l%v,b%vx2l%v)
     call move_alloc(wk%vy2l%v,b%vy2l%v)
     call move_alloc(wk%wv,b%wv)
+    call move_alloc(wk%mv,b%mv)
 
   end subroutine s_wrk_move_alloc
 
@@ -258,6 +279,8 @@ contains
 
     info = psb_success_
     if (present(vmold)) then
+      call wk%free_block(info)
+      if (info /= psb_success_) return
       call wk%vtx%cnv(vmold)
       call wk%vty%cnv(vmold)
       call wk%vx2l%cnv(vmold)
@@ -280,6 +303,11 @@ contains
     val = val + (1_psb_epk_ * psb_sizeof_sp) * psb_size(wk%ty)
     val = val + (1_psb_epk_ * psb_sizeof_sp) * psb_size(wk%x2l)
     val = val + (1_psb_epk_ * psb_sizeof_sp) * psb_size(wk%y2l)
+    if (allocated(wk%mv)) then
+      do i=1,size(wk%mv)
+        val = val + wk%mv(i)%sizeof()
+      end do
+    end if
     val = val + wk%vtx%sizeof()
     val = val + wk%vty%sizeof()
     val = val + wk%vx2l%sizeof()

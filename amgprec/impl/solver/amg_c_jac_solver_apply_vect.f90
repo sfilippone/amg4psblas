@@ -578,3 +578,64 @@ subroutine amg_c_jac_solver_apply_mvect_col(alpha, sv, x, idx_x, beta, y, idx_y,
 9999 call psb_error_handler(err_act)
   return
 end subroutine amg_c_jac_solver_apply_mvect_col
+
+subroutine amg_c_jac_solver_apply_mvect(alpha, sv, x, beta, y, &
+              & desc_data, trans, work, wv, info, init, initu)
+  use psb_base_mod
+  use amg_c_jac_solver, amg_protect_name => amg_c_jac_solver_apply_mvect
+  implicit none
+  complex(psb_spk_), intent(in)                  :: alpha, beta
+  class(amg_c_jac_solver_type), intent(inout) :: sv
+  type(psb_c_multivect_type), intent(inout)        :: x, y
+  type(psb_desc_type), intent(in)             :: desc_data
+  character(len=1), intent(in)                :: trans
+  complex(psb_spk_), target, intent(inout)       :: work(:)
+  type(psb_c_multivect_type), intent(inout)        :: wv(:)
+  integer(psb_ipk_), intent(out)              :: info
+  character, intent(in), optional                 :: init
+  type(psb_c_multivect_type), intent(inout), optional  :: initu
+
+  character :: init_
+  integer(psb_ipk_) :: i, nrow
+
+  nrow = desc_data%get_local_rows()
+  if ((size(wv) < 2).or.(sv%sweeps < 0)) then
+    info = psb_err_internal_error_
+    return
+  end if
+
+  init_ = 'Z'
+  if (present(init)) init_ = psb_toupper(init)
+  associate (tx => wv(1),ty => wv(2))
+    select case(init_)
+    case('Z')
+      info = psb_success_
+    case('Y')
+      call psb_geaxpby(cone,y,czero,ty,desc_data,info)
+    case('U')
+      if (.not.present(initu)) then
+        info = psb_err_internal_error_
+        return
+      end if
+      call psb_geaxpby(cone,initu,czero,ty,desc_data,info)
+    case default
+      info = psb_err_internal_error_
+    end select
+    if (info /= psb_success_) return
+
+    do i = 1, max(ione,sv%sweeps)
+      if ((i == 1).and.(init_ == 'Z')) then
+        call ty%mlt(nrow,cone,sv%dv,x,czero,info,conjgx=trans)
+      else
+        call psb_geaxpby(cone,x,czero,tx,desc_data,info)
+        if (info /= psb_success_) return
+        call psb_spmm(-cone,sv%a,ty,cone,tx,desc_data,info,work=work,trans=trans,doswap=.false.)
+        if (info /= psb_success_) return
+        call ty%mlt(nrow,cone,sv%dv,tx,merge(cone,czero,i>1),info,conjgx=trans)
+      end if
+      if (info /= psb_success_) return
+    end do
+    call psb_geaxpby(alpha,ty,beta,y,desc_data,info)
+  end associate
+
+end subroutine amg_c_jac_solver_apply_mvect

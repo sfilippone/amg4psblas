@@ -830,3 +830,84 @@ subroutine amg_cprecaply1_mvect_col(prec, x, idx_x, desc_data, info, trans, work
 9999 call psb_error_handler(err_act)
   return
 end subroutine amg_cprecaply1_mvect_col
+
+subroutine amg_cprecaply1_mvect(prec, x, desc_data, info, trans, work)
+  use psb_base_mod
+  use amg_base_prec_type
+  use amg_c_inner_mod
+  use amg_c_prec_type, only : amg_precapply
+  implicit none
+  type(amg_cprec_type), intent(inout)       :: prec
+  type(psb_c_multivect_type), intent(inout) :: x
+  type(psb_desc_type), intent(in)           :: desc_data
+  integer(psb_ipk_), intent(out)            :: info
+  character(len=1), optional                      :: trans
+  complex(psb_spk_), intent(inout), optional, target :: work(:)
+
+  type(psb_c_multivect_type) :: rhs
+  integer(psb_ipk_) :: ierr
+
+  call psb_geasb(rhs,desc_data,info,n=x%get_ncols(),mold=x%v,scratch=.true.)
+  if (info /= psb_success_) return
+  call psb_geaxpby(cone,x,czero,rhs,desc_data,info)
+  if (info == psb_success_) call amg_precapply(prec,rhs,x,desc_data,info,trans,work)
+  call rhs%free(ierr)
+  if (info == psb_success_) info = ierr
+
+end subroutine amg_cprecaply1_mvect
+
+subroutine amg_cprecaply2_mvect(prec, x, y, desc_data, info, trans, work)
+  use psb_base_mod
+  use amg_base_prec_type
+  use amg_c_inner_mod
+  implicit none
+  type(amg_cprec_type), intent(inout)       :: prec
+  type(psb_c_multivect_type), intent(inout) :: x, y
+  type(psb_desc_type), intent(in)           :: desc_data
+  integer(psb_ipk_), intent(out)            :: info
+  character(len=1), optional                      :: trans
+  complex(psb_spk_), intent(inout), optional, target :: work(:)
+
+  complex(psb_spk_), allocatable, target :: aux(:)
+  complex(psb_spk_), pointer :: work_(:)
+  integer(psb_ipk_) :: level, j, ncols
+  character :: trans_
+
+  ncols = x%get_ncols()
+  if ((ncols < 1).or.(ncols /= y%get_ncols())) then
+    info = psb_err_invalid_mvect_size_
+    return
+  end if
+  trans_ = 'N'
+  if (present(trans)) trans_ = psb_toupper(trans)
+  info = psb_err_invalid_input_
+  if (index('NTC',trans_) == 0) return
+  if (.not.allocated(prec%precv)) return
+  if (prec%get_nlevs() < 1) return
+
+  ! K-cycles use a separate inner Krylov solve for each right-hand side.
+  ! Remapped levels still use the vector redistribution routines.
+  do level = 1, prec%get_nlevs()
+    associate(lv => prec%precv(level))
+      if ((lv%parms%ml_cycle == amg_kcycle_ml_).or.(lv%parms%ml_cycle == amg_kcyclesym_ml_).or. &
+           & lv%remap_data%ac_pre_remap%is_asb()) then
+        do j = 1, ncols
+          call prec%apply(x,j,y,j,desc_data,info,trans_,work)
+          if (info /= psb_success_) return
+        end do
+        return
+      end if
+    end associate
+  end do
+
+  if (present(work)) then
+    work_ => work
+  else
+    allocate(aux(max(ione,4*desc_data%get_local_cols())),stat=info)
+    if (info /= psb_success_) return
+    work_ => aux
+  end if
+  call amg_mlprec_aply(cone,prec,x,czero,y,desc_data,trans_,work_,info)
+  if (info == psb_success_) call psb_halo(y,desc_data,info,data=psb_comm_mov_)
+
+end subroutine amg_cprecaply2_mvect

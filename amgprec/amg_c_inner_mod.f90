@@ -129,6 +129,21 @@ module amg_c_inner_mod
       complex(psb_spk_), target                    :: work(:)
       integer(psb_ipk_), intent(out)            :: info
     end subroutine amg_cmlprec_aply_mvect_col
+
+    subroutine amg_cmlprec_aply_mvect(alpha, p, x, beta, y, desc_data, trans, work, info)
+      import :: psb_cspmat_type, psb_desc_type, psb_spk_, psb_ipk_, &
+                & psb_c_vect_type, psb_c_multivect_type
+      import :: amg_cprec_type
+      implicit none
+      complex(psb_spk_), intent(in)                :: alpha, beta
+      type(amg_cprec_type), intent(inout)       :: p
+      type(psb_c_multivect_type), intent(inout) :: x
+      type(psb_c_multivect_type), intent(inout) :: y
+      type(psb_desc_type), intent(in)           :: desc_data
+      character, intent(in)                     :: trans
+      complex(psb_spk_), target                    :: work(:)
+      integer(psb_ipk_), intent(out)            :: info
+    end subroutine amg_cmlprec_aply_mvect
   end interface amg_mlprec_aply
  
   interface amg_map_to_tprol

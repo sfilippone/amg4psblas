@@ -210,3 +210,75 @@ subroutine amg_d_gs_solver_apply_vect(alpha,sv,x,beta,y,desc_data,&
   return
 
 end subroutine amg_d_gs_solver_apply_vect
+
+subroutine amg_d_gs_solver_apply_mvect(alpha,sv,x,beta,y,desc_data,&
+     & trans,work,wv,info,init,initu)
+  use psb_base_mod
+  use amg_d_gs_solver, amg_protect_name => amg_d_gs_solver_apply_mvect
+  implicit none
+  type(psb_desc_type), intent(in)             :: desc_data
+  class(amg_d_gs_solver_type), intent(inout) :: sv
+  type(psb_d_multivect_type),intent(inout)         :: x
+  type(psb_d_multivect_type),intent(inout)         :: y
+  real(psb_dpk_),intent(in)                    :: alpha,beta
+  character(len=1),intent(in)                   :: trans
+  real(psb_dpk_),target, intent(inout)         :: work(:)
+  type(psb_d_multivect_type),intent(inout)         :: wv(:)
+  integer(psb_ipk_), intent(out)                :: info
+  character, intent(in), optional                :: init
+  type(psb_d_multivect_type),intent(inout), optional   :: initu
+
+  integer(psb_ipk_) :: i
+  character :: init_
+  logical :: backward
+
+  if ((size(wv) < 2).or.(sv%eps > dzero).or.(psb_toupper(trans) /= 'N')) then
+    info = psb_err_invalid_input_
+    return
+  end if
+  select type(sv)
+  class is (amg_d_bwgs_solver_type)
+    backward = .true.
+  class default
+    backward = .false.
+  end select
+  init_ = 'Z'
+  if (present(init)) init_ = psb_toupper(init)
+  associate (tw => wv(1),xit => wv(2))
+    select case(init_)
+    case('Z')
+      info = psb_success_
+    case('Y')
+      call psb_geaxpby(done,y,dzero,xit,desc_data,info)
+    case('U')
+      if (.not.present(initu)) then
+        info = psb_err_invalid_input_
+        return
+      end if
+      call psb_geaxpby(done,initu,dzero,xit,desc_data,info)
+    case default
+      info = psb_err_invalid_input_
+    end select
+    if (info /= psb_success_) return
+    do i = 1, sv%sweeps
+      call psb_geaxpby(done,x,dzero,tw,desc_data,info)
+      if (info /= psb_success_) return
+      if ((i > 1).or.(init_ /= 'Z')) then
+        if (backward) then
+          call psb_spmm(-done,sv%l,xit,done,tw,desc_data,info,doswap=.false.)
+        else
+          call psb_spmm(-done,sv%u,xit,done,tw,desc_data,info,doswap=.false.)
+        end if
+        if (info /= psb_success_) return
+      end if
+      if (backward) then
+        call psb_spsm(done,sv%u,tw,dzero,xit,desc_data,info)
+      else
+        call psb_spsm(done,sv%l,tw,dzero,xit,desc_data,info)
+      end if
+      if (info /= psb_success_) return
+    end do
+    call psb_geaxpby(alpha,xit,beta,y,desc_data,info)
+  end associate
+
+end subroutine amg_d_gs_solver_apply_mvect

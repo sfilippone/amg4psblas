@@ -1036,3 +1036,88 @@ subroutine amg_s_poly_smoother_apply_mvect_col(alpha, sm, x, idx_x, beta, y, idx
 9999 call psb_error_handler(err_act)
   return
 end subroutine amg_s_poly_smoother_apply_mvect_col
+
+subroutine amg_s_poly_smoother_apply_mvect(alpha, sm, x, beta, y, &
+              & desc_data, trans, sweeps, work, wv, info, init, initu)
+  use psb_base_mod
+  use amg_s_poly_smoother, amg_protect_name => amg_s_poly_smoother_apply_mvect
+  implicit none
+  real(psb_spk_), intent(in)                      :: alpha, beta
+  class(amg_s_poly_smoother_type), intent(inout)  :: sm
+  type(psb_s_multivect_type), intent(inout)            :: x, y
+  type(psb_desc_type), intent(in)                 :: desc_data
+  character(len=1), intent(in)                    :: trans
+  integer(psb_ipk_), intent(in)                   :: sweeps ! This is ignored here, the polynomial degree dictates the value
+  real(psb_spk_), target, intent(inout)           :: work(:)
+  type(psb_s_multivect_type), intent(inout)            :: wv(:)
+  integer(psb_ipk_), intent(out)                  :: info
+  character, intent(in), optional                 :: init
+  type(psb_s_multivect_type), intent(inout), optional  :: initu
+
+  integer(psb_ipk_) :: i
+  real(psb_spk_) :: cr, cz, weight, theta, delta, sigma, rho, rho_old
+
+  if (size(wv) < 4) then
+    info = psb_err_internal_error_
+    return
+  end if
+  associate (tx => wv(1),ty => wv(2),tz => wv(3),r => wv(4))
+    call psb_geaxpby(sone,x,szero,r,desc_data,info)
+    if (info /= psb_success_) return
+    call tx%zero()
+    call tz%zero()
+    select case(sm%variant)
+    case(amg_cheb_4_,amg_cheb_4_opt_)
+      if (sm%variant == amg_cheb_4_opt_) then
+        call psb_realloc(sm%pdegree,sm%poly_beta,info)
+        if (info /= psb_success_) return
+        sm%poly_beta(:) = amg_d_poly_beta_mat(1:sm%pdegree,sm%pdegree)
+      end if
+      weight = sone
+      do i = 1, sm%pdegree
+        call sm%sv%apply(sone,r,szero,ty,desc_data,trans,work,wv(5:),info,init='Z')
+        if (info /= psb_success_) return
+        cz = (2*i*sone-3)/(2*i*sone+sone)
+        cr = (8*i*sone-4)/((2*i*sone+sone)*sm%rho_ba)
+        if (sm%variant == amg_cheb_4_opt_) weight = sm%poly_beta(i)
+        call psb_geaxpby(cr,ty,cz,tz,desc_data,info)
+        if (info /= psb_success_) return
+        call psb_geaxpby(weight,tz,sone,tx,desc_data,info)
+        if (info /= psb_success_) return
+        if (i == sm%pdegree) exit
+        call psb_spmm(-sone,sm%pa,tz,sone,r,desc_data,info,work=work,trans=trans)
+        if (info /= psb_success_) return
+      end do
+    case(amg_cheb_1_opt_)
+      theta = (sone+sm%cf_a)/2
+      delta = (sone-sm%cf_a)/2
+      sigma = theta/delta
+      rho_old = sone/sigma
+      call sm%sv%apply(sone,r,szero,ty,desc_data,trans,work,wv(5:),info,init='Z')
+      if (info /= psb_success_) return
+      call psb_geaxpby(sone/sm%rho_ba,ty,szero,r,desc_data,info)
+      if (info /= psb_success_) return
+      call psb_geaxpby(sone/theta,r,szero,tz,desc_data,info)
+      if (info /= psb_success_) return
+      call psb_geaxpby(sone,tz,szero,tx,desc_data,info)
+      if (info /= psb_success_) return
+      do i = 1, sm%pdegree-1
+        call psb_spmm(sone,sm%pa,tz,szero,ty,desc_data,info,work=work,trans=trans)
+        if (info /= psb_success_) return
+        call sm%sv%apply(-sone/sm%rho_ba,ty,sone,r,desc_data,trans,work,wv(5:),info,init='Z')
+        if (info /= psb_success_) return
+        rho = sone/(2*sigma-rho_old)
+        call psb_geaxpby(2*rho/delta,r,rho*rho_old,tz,desc_data,info)
+        if (info /= psb_success_) return
+        call psb_geaxpby(sone,tz,sone,tx,desc_data,info)
+        if (info /= psb_success_) return
+        rho_old = rho
+      end do
+    case default
+      info = psb_err_internal_error_
+      return
+    end select
+    call psb_geaxpby(alpha,tx,beta,y,desc_data,info)
+  end associate
+
+end subroutine amg_s_poly_smoother_apply_mvect

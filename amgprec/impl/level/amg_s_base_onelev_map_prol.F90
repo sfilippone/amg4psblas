@@ -144,4 +144,21 @@ real(psb_spk_), allocatable :: rsnd(:), rrcv(:)
     end if
 
   end subroutine amg_s_base_onelev_map_prol_a
+  module subroutine amg_s_base_onelev_map_prol_mv(lv,alpha,vect_v,beta,vect_u,info,&
+       & work,vtx,vty)
+    implicit none
+    class(amg_s_onelev_type), target, intent(inout) :: lv
+    real(psb_spk_), intent(in)           :: alpha, beta
+    type(psb_s_multivect_type), intent(inout) :: vect_u, vect_v
+    integer(psb_ipk_), intent(out)       :: info
+    real(psb_spk_), optional          :: work(:)
+    type(psb_s_multivect_type), optional, target, intent(inout)  :: vtx,vty
+
+    if (lv%remap_data%ac_pre_remap%is_asb()) then
+      info = psb_err_invalid_input_
+      return
+    end if
+    call lv%linmap%map_V2U(alpha,vect_v,beta,vect_u,info,work=work,vtx=vtx,vty=vty)
+  end subroutine amg_s_base_onelev_map_prol_mv
+
 end submodule amg_s_base_onelev_map_prol_impl

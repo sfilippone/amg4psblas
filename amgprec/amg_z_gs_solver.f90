@@ -68,6 +68,7 @@ module amg_z_gs_solver
     procedure, pass(sv) :: build   => amg_z_gs_solver_bld
     procedure, pass(sv) :: cnv     => amg_z_gs_solver_cnv
     procedure, pass(sv) :: apply_v => amg_z_gs_solver_apply_vect
+    procedure, pass(sv) :: apply_mv => amg_z_gs_solver_apply_mvect
     procedure, pass(sv) :: apply_a => amg_z_gs_solver_apply
     procedure, pass(sv) :: free    => z_gs_solver_free
     procedure, pass(sv) :: cseti   => z_gs_solver_cseti
@@ -122,6 +123,24 @@ module amg_z_gs_solver
       character, intent(in), optional                :: init
       type(psb_z_vect_type),intent(inout), optional   :: initu
     end subroutine amg_z_gs_solver_apply_vect
+
+    subroutine amg_z_gs_solver_apply_mvect(alpha,sv,x,beta,y,desc_data,&
+         & trans,work,wv,info,init,initu)
+      import :: psb_desc_type, amg_z_gs_solver_type, psb_z_multivect_type, psb_dpk_, &
+           & psb_zspmat_type, psb_z_base_sparse_mat, psb_z_base_vect_type, psb_ipk_
+      implicit none
+      type(psb_desc_type), intent(in)             :: desc_data
+      class(amg_z_gs_solver_type), intent(inout) :: sv
+      type(psb_z_multivect_type),intent(inout)         :: x
+      type(psb_z_multivect_type),intent(inout)         :: y
+      complex(psb_dpk_),intent(in)                    :: alpha,beta
+      character(len=1),intent(in)                   :: trans
+      complex(psb_dpk_),target, intent(inout)         :: work(:)
+      type(psb_z_multivect_type),intent(inout)         :: wv(:)
+      integer(psb_ipk_), intent(out)                :: info
+      character, intent(in), optional                :: init
+      type(psb_z_multivect_type),intent(inout), optional   :: initu
+    end subroutine amg_z_gs_solver_apply_mvect
     subroutine amg_z_bwgs_solver_apply_vect(alpha,sv,x,beta,y,desc_data,&
          & trans,work,wv,info,init,initu)
       import :: psb_desc_type, amg_z_bwgs_solver_type, psb_z_vect_type, psb_dpk_, &

@@ -171,3 +171,58 @@ subroutine amg_c_base_solver_apply_mvect_col(alpha, sv, x, idx_x, beta, y, idx_y
 9999 call psb_error_handler(err_act)
   return
 end subroutine amg_c_base_solver_apply_mvect_col
+
+subroutine amg_c_base_solver_apply_mvect(alpha, sv, x, beta, y, &
+              & desc_data, trans, work, wv, info, init, initu)
+  use psb_base_mod
+  use amg_c_base_solver_mod, amg_protect_name => amg_c_base_solver_apply_mvect
+  implicit none
+  complex(psb_spk_), intent(in)                    :: alpha, beta
+  class(amg_c_base_solver_type), intent(inout)  :: sv
+  type(psb_c_multivect_type), intent(inout)          :: x, y
+  type(psb_desc_type), intent(in)               :: desc_data
+  character(len=1), intent(in)                  :: trans
+  complex(psb_spk_), target, intent(inout)         :: work(:)
+  type(psb_c_multivect_type), intent(inout)          :: wv(:)
+  integer(psb_ipk_), intent(out)                :: info
+  character, intent(in), optional                 :: init
+  type(psb_c_multivect_type), intent(inout), optional  :: initu
+
+  ! Compatibility for local and external solvers exposing only a vector solve.
+  type(psb_c_vect_type) :: vx, vy, vu, vw(size(wv))
+  integer(psb_ipk_) :: i, j, ierr
+  logical :: copy_y
+
+  copy_y = (beta /= czero)
+  if (present(init)) copy_y = copy_y.or.(psb_toupper(init) == 'Y')
+  call psb_geasb(vx,desc_data,info,scratch=.true.)
+  if (info == psb_success_) call psb_geasb(vy,desc_data,info,scratch=.true.)
+  if (present(initu).and.(info == psb_success_)) call psb_geasb(vu,desc_data,info,scratch=.true.)
+  do i = 1, size(vw)
+    if (info /= psb_success_) exit
+    call psb_geasb(vw(i),desc_data,info,scratch=.true.)
+  end do
+  do j = 1, x%get_ncols()
+    if (info /= psb_success_) exit
+    call psb_geaxpby(cone,x,j,czero,vx,desc_data,info)
+    if (info /= psb_success_) exit
+    if (copy_y) call psb_geaxpby(cone,y,j,czero,vy,desc_data,info)
+    if (info /= psb_success_) exit
+    if (present(initu)) then
+      call psb_geaxpby(cone,initu,j,czero,vu,desc_data,info)
+      if (info /= psb_success_) exit
+      call sv%apply(alpha,vx,beta,vy,desc_data,trans,work,vw,info,init,vu)
+    else
+      call sv%apply(alpha,vx,beta,vy,desc_data,trans,work,vw,info,init)
+    end if
+    if (info /= psb_success_) exit
+    call psb_geaxpby(cone,vy,czero,y,j,desc_data,info)
+  end do
+  call vx%free(ierr)
+  call vy%free(ierr)
+  if (present(initu)) call vu%free(ierr)
+  do i = 1, size(vw)
+    call vw(i)%free(ierr)
+  end do
+
+end subroutine amg_c_base_solver_apply_mvect

@@ -258,3 +258,96 @@ subroutine amg_d_as_smoother_apply_vect(alpha,sm,x,beta,y,desc_data,trans,&
   return
 
 end subroutine amg_d_as_smoother_apply_vect
+
+subroutine amg_d_as_smoother_apply_mvect(alpha,sm,x,beta,y,desc_data,&
+  & trans,sweeps,work,wv,info,init,initu)
+  use psb_base_mod
+  use amg_d_as_smoother, amg_protect_name => amg_d_as_smoother_apply_mvect
+  implicit none
+  type(psb_desc_type), intent(in)              :: desc_data
+  class(amg_d_as_smoother_type), intent(inout) :: sm
+  type(psb_d_multivect_type),intent(inout)          :: x
+  type(psb_d_multivect_type),intent(inout)          :: y
+  real(psb_dpk_),intent(in)                     :: alpha,beta
+  character(len=1),intent(in)                    :: trans
+  integer(psb_ipk_), intent(in)                  :: sweeps
+  real(psb_dpk_),target, intent(inout)          :: work(:)
+  type(psb_d_multivect_type),intent(inout)          :: wv(:)
+  integer(psb_ipk_), intent(out)                 :: info
+  character, intent(in), optional                :: init
+  type(psb_d_multivect_type),intent(inout), optional   :: initu
+
+  integer(psb_ipk_) :: i, update
+  character :: init_
+
+  init_ = 'Z'
+  if (present(init)) init_ = psb_toupper(init)
+  if ((.not.sm%sv%is_iterative()).and.(sweeps == 1).and.(sm%novr == 0)) then
+    call sm%sv%apply(alpha,x,beta,y,desc_data,trans,work,wv,info)
+    return
+  end if
+  if ((size(wv) < 3).or.(sweeps < 0)) then
+    info = psb_err_internal_error_
+    return
+  end if
+  ! The local subdomain and its solver include the overlap.
+  do i = 1, size(wv)
+    if (wv(i)%get_nrows() >= sm%desc_data%get_local_cols()) cycle
+    call psb_geasb(wv(i),sm%desc_data,info,n=x%get_ncols(),scratch=.true.,mold=x%v)
+    if (info /= psb_success_) return
+  end do
+  associate (tx => wv(1),ty => wv(2),ww => wv(3))
+    call restrict_block(x,tx)
+    if (info /= psb_success_) return
+    select case(init_)
+    case('Z')
+      call ty%zero()
+    case('Y')
+      call restrict_block(y,ty)
+    case('U')
+      if (.not.present(initu)) then
+        info = psb_err_internal_error_
+        return
+      end if
+      call restrict_block(initu,ty)
+    case default
+      info = psb_err_internal_error_
+    end select
+    if (info /= psb_success_) return
+    update = sm%prol
+    if (trans /= 'N') update = merge(psb_sum_,psb_none_,sm%restr == psb_halo_)
+    do i = 1, max(ione,sweeps)
+      call psb_geaxpby(done,tx,dzero,ww,sm%desc_data,info)
+      if (info /= psb_success_) return
+      if ((i > 1).or.(init_ /= 'Z')) then
+        call psb_spmm(-done,sm%nd,ty,done,ww,sm%desc_data,info,work=work,trans=trans)
+        if (info /= psb_success_) return
+        init_ = 'Y'
+      end if
+      call sm%sv%apply(done,ww,dzero,ty,sm%desc_data,trans,work,wv(4:),info,init=init_)
+      if (info /= psb_success_) return
+      if (update /= psb_none_) call psb_ovrl(ty,sm%desc_data,info,update=update,work=work)
+      if (info /= psb_success_) return
+    end do
+    call psb_geaxpby(alpha,ty,beta,y,desc_data,info)
+  end associate
+
+contains
+
+  subroutine restrict_block(u,v)
+    type(psb_d_multivect_type), intent(inout) :: u,v
+
+    call v%zero()
+    call psb_geaxpby(done,u,dzero,v,desc_data,info)
+    if (info /= psb_success_) return
+    if (trans == 'N') then
+      if (sm%restr /= psb_halo_) return
+    else
+      if (sm%prol == psb_none_) return
+      if (sm%prol == psb_avg_) call psb_ovrl(v,sm%desc_data,info,update=psb_avg_,mode=izero,work=work)
+      if (info /= psb_success_) return
+    end if
+    call psb_halo(v,sm%desc_data,info,work=work,data=psb_comm_ext_)
+  end subroutine restrict_block
+
+end subroutine amg_d_as_smoother_apply_mvect

@@ -55,6 +55,7 @@ module amg_c_diag_solver
   contains
     procedure, pass(sv) :: apply_a      => amg_c_diag_solver_apply
     procedure, pass(sv) :: apply_v      => amg_c_diag_solver_apply_vect
+    procedure, pass(sv) :: apply_mv      => amg_c_diag_solver_apply_mvect
     ! procedure, pass(sv) :: apply_mv     => amg_c_base_solver_apply_mvect
     procedure, pass(sv) :: apply_v_mv   => amg_c_diag_solver_apply_vect_mvect
     procedure, pass(sv) :: apply_mv_v   => amg_c_diag_solver_apply_mvect_vect
@@ -112,6 +113,23 @@ module amg_c_diag_solver
       character, intent(in), optional                 :: init
       type(psb_c_vect_type), intent(inout), optional  :: initu
     end subroutine amg_c_diag_solver_apply_vect
+
+    subroutine amg_c_diag_solver_apply_mvect(alpha, sv, x, beta, y, &
+                  & desc_data, trans, work, wv, info, init, initu)
+      import :: psb_spk_, amg_c_diag_solver_type, &
+              & psb_c_multivect_type, psb_desc_type, psb_ipk_
+      implicit none
+      complex(psb_spk_), intent(in)                     :: alpha, beta
+      class(amg_c_diag_solver_type), intent(inout)  :: sv
+      type(psb_c_multivect_type), intent(inout)          :: x, y
+      type(psb_desc_type), intent(in)               :: desc_data
+      character(len=1), intent(in)                   :: trans
+      complex(psb_spk_), target, intent(inout)         :: work(:)
+      type(psb_c_multivect_type), intent(inout)          :: wv(:)
+      integer(psb_ipk_), intent(out)                :: info
+      character, intent(in), optional                 :: init
+      type(psb_c_multivect_type), intent(inout), optional  :: initu
+    end subroutine amg_c_diag_solver_apply_mvect
   end interface
   
   interface 

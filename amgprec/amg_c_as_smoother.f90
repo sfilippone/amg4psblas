@@ -71,6 +71,7 @@ module amg_c_as_smoother
     integer(psb_lpk_)       :: nd_nnz_tot
   contains
     procedure, pass(sm) :: apply_v => amg_c_as_smoother_apply_vect
+    procedure, pass(sm) :: apply_mv => amg_c_as_smoother_apply_mvect
     procedure, pass(sm) :: apply_a => amg_c_as_smoother_apply
     procedure, pass(sm) :: check   => amg_c_as_smoother_check
     procedure, pass(sm) :: dump    => amg_c_as_smoother_dmp
@@ -200,6 +201,26 @@ module amg_c_as_smoother
       character, intent(in), optional                :: init
       type(psb_c_vect_type),intent(inout), optional   :: initu
     end subroutine amg_c_as_smoother_apply_vect
+
+    subroutine amg_c_as_smoother_apply_mvect(alpha,sm,x,beta,y,desc_data,&
+      & trans,sweeps,work,wv,info,init,initu)
+      import :: psb_cspmat_type, psb_c_multivect_type, psb_c_base_vect_type, &
+           & psb_spk_, amg_c_as_smoother_type, psb_epk_, &
+           & psb_desc_type, psb_ipk_
+      implicit none
+      type(psb_desc_type), intent(in)              :: desc_data
+      class(amg_c_as_smoother_type), intent(inout) :: sm
+      type(psb_c_multivect_type),intent(inout)          :: x
+      type(psb_c_multivect_type),intent(inout)          :: y
+      complex(psb_spk_),intent(in)                     :: alpha,beta
+      character(len=1),intent(in)                    :: trans
+      integer(psb_ipk_), intent(in)                  :: sweeps
+      complex(psb_spk_),target, intent(inout)          :: work(:)
+      type(psb_c_multivect_type),intent(inout)          :: wv(:)
+      integer(psb_ipk_), intent(out)                 :: info
+      character, intent(in), optional                :: init
+      type(psb_c_multivect_type),intent(inout), optional   :: initu
+    end subroutine amg_c_as_smoother_apply_mvect
   end interface
   
   interface
