@@ -64,7 +64,6 @@ program amg_cexample_ml
   use amg_prec_mod
   use psb_linsolve_mod
   use psb_util_mod
-  use data_input
 
   implicit none
 
@@ -383,12 +382,12 @@ contains
         stop        
       end if
       ! read input parameters
-      call read_data(mtrx,inp_unit)
-      call read_data(rhs,inp_unit)
-      call read_data(filefmt,inp_unit)
-      call read_data(choice,inp_unit)
-      call read_data(itmax,inp_unit)
-      call read_data(tol,inp_unit)
+      call psb_read_data(mtrx,inp_unit)
+      call psb_read_data(rhs,inp_unit)
+      call psb_read_data(filefmt,inp_unit)
+      call psb_read_data(choice,inp_unit)
+      call psb_read_data(itmax,inp_unit)
+      call psb_read_data(tol,inp_unit)
       if (inp_unit /= psb_inp_unit) then
         close(inp_unit)
       end if

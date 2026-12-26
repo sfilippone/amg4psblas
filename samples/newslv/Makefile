@@ -6,8 +6,8 @@ AMGLIBDIR=$(AMGDIR)/lib
 AMG_LIBS=-L$(AMGLIBDIR) -lpsb_linsolve -lamg_prec -lpsb_prec
 FINCLUDES=$(FMFLAG). $(FMFLAG)$(AMGMODDIR) $(FMFLAG)$(AMGINCDIR) $(PSBLAS_INCLUDES) $(FIFLAG).
 
-PD3DOBJS=amg_pde3d_newslv.o  data_input.o amg_d_tlu_solver.o amg_d_tlu_solver_impl.o
-PSOBJS=spde.o  data_input.o 
+PD3DOBJS=amg_pde3d_newslv.o amg_d_tlu_solver.o amg_d_tlu_solver_impl.o
+PSOBJS=spde.o 
 EXEDIR=./runs
 LINKOPT=
 
@@ -19,8 +19,7 @@ amg_pde3d_newslv: $(PD3DOBJS)
 	/bin/mv amg_pde3d_newslv $(EXEDIR)
 
 
-amg_pde3d_newslv.o amg_d_tlu_solver_impl.o: data_input.o amg_d_tlu_solver.o
-
+amg_pde3d_newslv.o amg_d_tlu_solver_impl.o: amg_d_tlu_solver.o
 
 clean: 
 	/bin/rm -f $(PD3DOBJS) $(EXEDIR)/amg_pde3d_newslv 

@@ -1043,7 +1043,6 @@ program amg_d_pde3d
   use amg_prec_mod
   use psb_linsolve_mod
   use psb_util_mod
-  use data_input
   use amg_d_genpde_mod
   use amg_d_pde3d_poisson_mod
   use amg_d_tlu_solver
@@ -1263,14 +1262,14 @@ contains
       else
         inp_unit=psb_inp_unit
       end if
-      call read_data(kmethd,inp_unit)
-      call read_data(afmt,inp_unit)
-      call read_data(idim,inp_unit)
-      call read_data(istopc,inp_unit)
-      call read_data(itmax,inp_unit)
-      call read_data(itrace,inp_unit)
-      call read_data(irst,inp_unit)
-      call read_data(eps,inp_unit)
+      call psb_read_data(kmethd,inp_unit)
+      call psb_read_data(afmt,inp_unit)
+      call psb_read_data(idim,inp_unit)
+      call psb_read_data(istopc,inp_unit)
+      call psb_read_data(itmax,inp_unit)
+      call psb_read_data(itrace,inp_unit)
+      call psb_read_data(irst,inp_unit)
+      call psb_read_data(eps,inp_unit)
 
       if (inp_unit /= psb_inp_unit) then
         close(inp_unit)

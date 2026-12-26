@@ -62,7 +62,6 @@ program amg_dexample_1lev
   use amg_prec_mod
   use psb_linsolve_mod
   use psb_util_mod
-  use data_input
   use amg_d_pde_mod
   implicit none
 
@@ -263,9 +262,9 @@ contains
       end if
       
       ! read input parameters
-      call read_data(idim,inp_unit)
-      call read_data(itmax,inp_unit)
-      call read_data(tol,inp_unit)
+      call psb_read_data(idim,inp_unit)
+      call psb_read_data(itmax,inp_unit)
+      call psb_read_data(tol,inp_unit)
       if (inp_unit /= psb_inp_unit) then
         close(inp_unit)
       end if

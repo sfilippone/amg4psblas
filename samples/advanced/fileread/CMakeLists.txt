@@ -45,8 +45,6 @@ set(PSBLAS_LIBS  psblas::util psblas::linsolve psblas::prec psblas::base)
 set(EXEDIR "${CMAKE_CURRENT_BINARY_DIR}/runs")
 file(MAKE_DIRECTORY "${EXEDIR}")
 
-set(COMMON_SOURCE data_input.f90)
-
 # Source files
 set(DFSOBJS ${COMMON_SOURCE} amg_df_sample.f90)
 set(SFSOBJS ${COMMON_SOURCE} amg_sf_sample.f90)

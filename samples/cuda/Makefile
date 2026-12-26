@@ -17,7 +17,7 @@ FDEFINES=$(AMGFDEFINES) $(FCUDEFINES)
 
 LINKOPT=-lstdc++
 
-DGOBJS=amg_dexample_cuda.o data_input.o
+DGOBJS=amg_dexample_cuda.o 
 
 EXEDIR=./runs
 
@@ -28,8 +28,6 @@ amg_dexample_cuda: $(DGOBJS)
 	$(FLINK) $(LINKOPT) $(DGOBJS) -o amg_dexample_cuda \
 	$(AMG_LIB) $(PSBGPULDLIBS) $(PSBLAS_LIB)  $(LDLIBS)
 	/bin/mv amg_dexample_cuda $(EXEDIR)
-
-amg_dexample_cuda.o: data_input.o 
 
 clean:
 	/bin/rm -f $(DGOBJS) *$(.mod)  $(EXEDIR)/amg_dexample_cuda

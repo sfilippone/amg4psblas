@@ -69,7 +69,6 @@ program amg_s_pde2d
   use psb_linsolve_mod
   use psb_util_mod
   use psb_ext_mod
-  use data_input
   use amg_s_pde2d_poisson_mod
   use amg_s_pde2d_exp_mod
   use amg_s_pde2d_box_mod
@@ -692,102 +691,102 @@ contains
       end if
       ! read input data
       !
-      call read_data(afmt,inp_unit)            ! matrix storage format
-      call read_data(idim,inp_unit)            ! Discretization grid size
-      call read_data(pdecoeff,inp_unit)        ! PDE Coefficients
+      call psb_read_data(afmt,inp_unit)            ! matrix storage format
+      call psb_read_data(idim,inp_unit)            ! Discretization grid size
+      call psb_read_data(pdecoeff,inp_unit)        ! PDE Coefficients
       ! Krylov solver data
-      call read_data(solve%kmethd,inp_unit)    ! Krylov solver
-      call read_data(solve%istopc,inp_unit)    ! stopping criterion
-      call read_data(solve%itmax,inp_unit)     ! max num iterations
-      call read_data(solve%itrace,inp_unit)    ! tracing
-      call read_data(solve%irst,inp_unit)      ! restart
-      call read_data(solve%eps,inp_unit)       ! tolerance
+      call psb_read_data(solve%kmethd,inp_unit)    ! Krylov solver
+      call psb_read_data(solve%istopc,inp_unit)    ! stopping criterion
+      call psb_read_data(solve%itmax,inp_unit)     ! max num iterations
+      call psb_read_data(solve%itrace,inp_unit)    ! tracing
+      call psb_read_data(solve%irst,inp_unit)      ! restart
+      call psb_read_data(solve%eps,inp_unit)       ! tolerance
       ! preconditioner type
-      call read_data(prec%descr,inp_unit)      ! verbose description of the prec
-      call read_data(prec%ptype,inp_unit)      ! preconditioner type
+      call psb_read_data(prec%descr,inp_unit)      ! verbose description of the prec
+      call psb_read_data(prec%ptype,inp_unit)      ! preconditioner type
       
       ! First smoother / 1-lev preconditioner
-      call read_data(prec%smther,inp_unit)     ! smoother type
-      call read_data(prec%jsweeps,inp_unit)    ! (pre-)smoother / 1-lev prec sweeps
-      call read_data(prec%degree,inp_unit)     ! (pre-)smoother / 1-lev prec sweeps
-      call read_data(prec%pvariant,inp_unit)   !
-      call read_data(prec%prhovariant,inp_unit)! how to estimate rho(M^{-1}A)
-      call read_data(prec%prhovalue,inp_unit)  ! if previous is set value, we set it from this one
-      call read_data(prec%novr,inp_unit)       ! number of overlap layers
-      call read_data(prec%restr,inp_unit)      ! restriction  over application of AS
-      call read_data(prec%prol,inp_unit)       ! prolongation over application of AS
-      call read_data(prec%solve,inp_unit)      ! local subsolver
-      call read_data(prec%ssweeps,inp_unit)    ! inner solver sweeps 
-      call read_data(prec%variant,inp_unit)    ! AINV variant
-      call read_data(prec%fill,inp_unit)       ! fill-in for incomplete LU
-      call read_data(prec%invfill,inp_unit)    !Inverse fill-in for INVK
-      call read_data(prec%thr,inp_unit)        ! threshold for ILUT
+      call psb_read_data(prec%smther,inp_unit)     ! smoother type
+      call psb_read_data(prec%jsweeps,inp_unit)    ! (pre-)smoother / 1-lev prec sweeps
+      call psb_read_data(prec%degree,inp_unit)     ! (pre-)smoother / 1-lev prec sweeps
+      call psb_read_data(prec%pvariant,inp_unit)   !
+      call psb_read_data(prec%prhovariant,inp_unit)! how to estimate rho(M^{-1}A)
+      call psb_read_data(prec%prhovalue,inp_unit)  ! if previous is set value, we set it from this one
+      call psb_read_data(prec%novr,inp_unit)       ! number of overlap layers
+      call psb_read_data(prec%restr,inp_unit)      ! restriction  over application of AS
+      call psb_read_data(prec%prol,inp_unit)       ! prolongation over application of AS
+      call psb_read_data(prec%solve,inp_unit)      ! local subsolver
+      call psb_read_data(prec%ssweeps,inp_unit)    ! inner solver sweeps 
+      call psb_read_data(prec%variant,inp_unit)    ! AINV variant
+      call psb_read_data(prec%fill,inp_unit)       ! fill-in for incomplete LU
+      call psb_read_data(prec%invfill,inp_unit)    !Inverse fill-in for INVK
+      call psb_read_data(prec%thr,inp_unit)        ! threshold for ILUT
       ! Second smoother/ AMG post-smoother (if NONE ignored in main)
-      call read_data(prec%smther2,inp_unit)     ! smoother type
-      call read_data(prec%jsweeps2,inp_unit)    ! (post-)smoother sweeps
-      call read_data(prec%degree2,inp_unit)    ! (post-)smoother sweeps
-      call read_data(prec%pvariant2,inp_unit)   !
-      call read_data(prec%prhovariant2,inp_unit)! how to estimate rho(M^{-1}A)
-      call read_data(prec%prhovalue2,inp_unit)  ! if previous is set value, we set it from this one
-      call read_data(prec%novr2,inp_unit)       ! number of overlap layers
-      call read_data(prec%restr2,inp_unit)      ! restriction  over application of AS
-      call read_data(prec%prol2,inp_unit)       ! prolongation over application of AS
-      call read_data(prec%solve2,inp_unit)      ! local subsolver
-      call read_data(prec%ssweeps2,inp_unit)    ! inner solver sweeps
-      call read_data(prec%variant2,inp_unit)    ! AINV variant
-      call read_data(prec%fill2,inp_unit)       ! fill-in for incomplete LU
-      call read_data(prec%invfill2,inp_unit)    !Inverse fill-in for INVK
-      call read_data(prec%thr2,inp_unit)        ! threshold for ILUT
+      call psb_read_data(prec%smther2,inp_unit)     ! smoother type
+      call psb_read_data(prec%jsweeps2,inp_unit)    ! (post-)smoother sweeps
+      call psb_read_data(prec%degree2,inp_unit)    ! (post-)smoother sweeps
+      call psb_read_data(prec%pvariant2,inp_unit)   !
+      call psb_read_data(prec%prhovariant2,inp_unit)! how to estimate rho(M^{-1}A)
+      call psb_read_data(prec%prhovalue2,inp_unit)  ! if previous is set value, we set it from this one
+      call psb_read_data(prec%novr2,inp_unit)       ! number of overlap layers
+      call psb_read_data(prec%restr2,inp_unit)      ! restriction  over application of AS
+      call psb_read_data(prec%prol2,inp_unit)       ! prolongation over application of AS
+      call psb_read_data(prec%solve2,inp_unit)      ! local subsolver
+      call psb_read_data(prec%ssweeps2,inp_unit)    ! inner solver sweeps
+      call psb_read_data(prec%variant2,inp_unit)    ! AINV variant
+      call psb_read_data(prec%fill2,inp_unit)       ! fill-in for incomplete LU
+      call psb_read_data(prec%invfill2,inp_unit)    !Inverse fill-in for INVK
+      call psb_read_data(prec%thr2,inp_unit)        ! threshold for ILUT
       ! general AMG data
-      call read_data(prec%mlcycle,inp_unit)     ! AMG cycle type
-      call read_data(prec%outer_sweeps,inp_unit) ! number of 1lev/outer sweeps
-      call read_data(prec%maxlevs,inp_unit)    ! max number of levels in AMG prec
-      call read_data(prec%csize,inp_unit)         ! min size coarsest mat
-      call read_data(prec%csizepp,inp_unit)       ! min size per process coarsest mat
+      call psb_read_data(prec%mlcycle,inp_unit)     ! AMG cycle type
+      call psb_read_data(prec%outer_sweeps,inp_unit) ! number of 1lev/outer sweeps
+      call psb_read_data(prec%maxlevs,inp_unit)    ! max number of levels in AMG prec
+      call psb_read_data(prec%csize,inp_unit)         ! min size coarsest mat
+      call psb_read_data(prec%csizepp,inp_unit)       ! min size per process coarsest mat
       ! aggregation
-      call read_data(prec%aggr_prol,inp_unit)    ! aggregation type
-      call read_data(prec%par_aggr_alg,inp_unit)    ! parallel aggregation alg
-      call read_data(prec%aggr_type,inp_unit)   ! type of aggregation
-      call read_data(prec%aggr_size,inp_unit) ! Requested size of the aggregates for MATCHBOXP
-      call read_data(prec%aggr_ord,inp_unit)    ! ordering for aggregation
-      call read_data(prec%mncrratio,inp_unit)  ! minimum aggregation ratio
-      call read_data(prec%aggr_filter,inp_unit) ! filtering
-      call read_data(prec%athres,inp_unit)      ! smoothed aggr thresh
-      call read_data(prec%thrvsz,inp_unit)      ! size of aggr thresh vector
+      call psb_read_data(prec%aggr_prol,inp_unit)    ! aggregation type
+      call psb_read_data(prec%par_aggr_alg,inp_unit)    ! parallel aggregation alg
+      call psb_read_data(prec%aggr_type,inp_unit)   ! type of aggregation
+      call psb_read_data(prec%aggr_size,inp_unit) ! Requested size of the aggregates for MATCHBOXP
+      call psb_read_data(prec%aggr_ord,inp_unit)    ! ordering for aggregation
+      call psb_read_data(prec%mncrratio,inp_unit)  ! minimum aggregation ratio
+      call psb_read_data(prec%aggr_filter,inp_unit) ! filtering
+      call psb_read_data(prec%athres,inp_unit)      ! smoothed aggr thresh
+      call psb_read_data(prec%thrvsz,inp_unit)      ! size of aggr thresh vector
       if (prec%thrvsz > 0) then
         call psb_realloc(prec%thrvsz,prec%athresv,info)
-        call read_data(prec%athresv,inp_unit)   ! aggr thresh vector
+        call psb_read_data(prec%athresv,inp_unit)   ! aggr thresh vector
       else
         read(inp_unit,*)                        ! dummy read to skip a record
       end if
       ! coasest-level solver
-      call read_data(prec%csolve,inp_unit)      ! coarsest-lev solver
-      call read_data(prec%csbsolve,inp_unit)    ! coarsest-lev subsolver
-      call read_data(prec%cmat,inp_unit)        ! coarsest mat layout
-      call read_data(prec%cfill,inp_unit)       ! fill-in for incompl LU
-      call read_data(prec%cthres,inp_unit)      ! Threshold for ILUT
-      call read_data(prec%cjswp,inp_unit)       ! sweeps for GS/JAC subsolver
+      call psb_read_data(prec%csolve,inp_unit)      ! coarsest-lev solver
+      call psb_read_data(prec%csbsolve,inp_unit)    ! coarsest-lev subsolver
+      call psb_read_data(prec%cmat,inp_unit)        ! coarsest mat layout
+      call psb_read_data(prec%cfill,inp_unit)       ! fill-in for incompl LU
+      call psb_read_data(prec%cthres,inp_unit)      ! Threshold for ILUT
+      call psb_read_data(prec%cjswp,inp_unit)       ! sweeps for GS/JAC subsolver
       ! Krylov method for coarsest level
-      call read_data(prec%krm_method,inp_unit)  ! Krylov method for coarsest level
-      call read_data(prec%krm_prec,inp_unit)    ! Preconditioner for coarsest level
-      call read_data(prec%krm_subsolve,inp_unit) ! Subsolver for coarsest level
-      call read_data(prec%krm_global,inp_unit)  ! Is the solver global or local? TRUE or FALSE
-      call read_data(prec%krm_eps,inp_unit)     ! Stopping tolerance
-      call read_data(prec%krm_irst,inp_unit)    ! Restart for Krylov method
-      call read_data(prec%krm_istop,inp_unit)   ! Stopping criterion
-      call read_data(prec%krm_itmax,inp_unit)   ! Maximum number of iterations
-      call read_data(prec%krm_itrace,inp_unit)  ! Trace of the lower Krylov iterations
-      call read_data(prec%krm_fillin,inp_unit)  ! Fill-in for incomplete LU factorization
+      call psb_read_data(prec%krm_method,inp_unit)  ! Krylov method for coarsest level
+      call psb_read_data(prec%krm_prec,inp_unit)    ! Preconditioner for coarsest level
+      call psb_read_data(prec%krm_subsolve,inp_unit) ! Subsolver for coarsest level
+      call psb_read_data(prec%krm_global,inp_unit)  ! Is the solver global or local? TRUE or FALSE
+      call psb_read_data(prec%krm_eps,inp_unit)     ! Stopping tolerance
+      call psb_read_data(prec%krm_irst,inp_unit)    ! Restart for Krylov method
+      call psb_read_data(prec%krm_istop,inp_unit)   ! Stopping criterion
+      call psb_read_data(prec%krm_itmax,inp_unit)   ! Maximum number of iterations
+      call psb_read_data(prec%krm_itrace,inp_unit)  ! Trace of the lower Krylov iterations
+      call psb_read_data(prec%krm_fillin,inp_unit)  ! Fill-in for incomplete LU factorization
       ! dump 
-      call read_data(prec%dump,inp_unit)       ! Dump on file?
-      call read_data(prec%dlmin,inp_unit)      ! Minimum level to dump
-      call read_data(prec%dlmax,inp_unit)      ! Maximum level to dump
-      call read_data(prec%dump_ac,inp_unit)       
-      call read_data(prec%dump_rp,inp_unit)       
-      call read_data(prec%dump_tprol,inp_unit)    
-      call read_data(prec%dump_smoother,inp_unit) 
-      call read_data(prec%dump_solver,inp_unit)   
-      call read_data(prec%dump_global_num,inp_unit)
+      call psb_read_data(prec%dump,inp_unit)       ! Dump on file?
+      call psb_read_data(prec%dlmin,inp_unit)      ! Minimum level to dump
+      call psb_read_data(prec%dlmax,inp_unit)      ! Maximum level to dump
+      call psb_read_data(prec%dump_ac,inp_unit)       
+      call psb_read_data(prec%dump_rp,inp_unit)       
+      call psb_read_data(prec%dump_tprol,inp_unit)    
+      call psb_read_data(prec%dump_smoother,inp_unit) 
+      call psb_read_data(prec%dump_solver,inp_unit)   
+      call psb_read_data(prec%dump_global_num,inp_unit)
 
       if (inp_unit /= psb_inp_unit) then
         close(inp_unit)

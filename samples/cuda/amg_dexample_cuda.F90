@@ -1088,7 +1088,6 @@ program amg_dexample_cuda
 #if defined(PSB_HAVE_CUDA)
   use psb_cuda_mod
 #endif
-  use data_input
   use amg_d_genpde_mod
   use amg_d_pde3d_poisson_mod
   implicit none
@@ -1372,10 +1371,10 @@ contains
         inp_unit=psb_inp_unit
       end if
       ! read input parameters
-      call read_data(choice,inp_unit)
-      call read_data(idim,inp_unit)
-      call read_data(itmax,inp_unit)
-      call read_data(tol,inp_unit)
+      call psb_read_data(choice,inp_unit)
+      call psb_read_data(idim,inp_unit)
+      call psb_read_data(itmax,inp_unit)
+      call psb_read_data(tol,inp_unit)
       if (inp_unit /= psb_inp_unit) then
         close(inp_unit)
       end if   
