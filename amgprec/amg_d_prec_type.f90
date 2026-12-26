@@ -1287,12 +1287,13 @@ contains
   subroutine amg_d_allocate_block_wrk(prec, info, ncols, mvmold, vmold)
     use psb_base_mod
     implicit none
-    class(amg_dprec_type), intent(inout) :: prec
+    class(amg_dprec_type), target, intent(inout) :: prec
     integer(psb_ipk_), intent(out) :: info
     integer(psb_ipk_), intent(in) :: ncols
     class(psb_d_base_multivect_type), intent(in) :: mvmold
     class(psb_d_base_vect_type), optional, intent(in) :: vmold
-    integer(psb_ipk_) :: level, i, nw, ierr
+    integer(psb_ipk_) :: level, nlev, i, nw, ierr
+    type(psb_desc_type), pointer :: transfer_desc
 
     info = psb_err_invalid_mvect_size_
     if (ncols < 1) return
@@ -1302,13 +1303,33 @@ contains
     if (.not.prec%is_allocated_wrk()) call prec%allocate_wrk(info, vmold=vmold)
     if (info /= psb_success_) return
 
-    do level = 1, prec%get_nlevs()
+    nlev = prec%get_nlevs()
+    do level = 1, nlev
       associate(lv => prec%precv(level), wk => prec%precv(level)%wrk)
         if (.not.lv%base_desc%is_valid()) cycle
+        ! mv(4) is shared by prolongation to the finer level and restriction
+        ! to the coarser level. Either map may need a larger halo than A.
+        transfer_desc => lv%base_desc
+        if (level > 1) then
+          if (lv%linmap%get_kind() == psb_map_gen_linear_) then
+            if (lv%linmap%desc_V%get_local_cols() > transfer_desc%get_local_cols()) &
+              & transfer_desc => lv%linmap%desc_V
+          end if
+        end if
+        if (level < nlev) then
+          associate(map => prec%precv(level+1)%linmap)
+            if (map%get_kind() == psb_map_gen_linear_) then
+              if (map%desc_U%get_local_cols() > transfer_desc%get_local_cols()) &
+                & transfer_desc => map%desc_U
+            end if
+          end associate
+        end if
         nw = 4 + size(wk%wv)
         if (allocated(wk%mv)) then
-          if (size(wk%mv) == nw .and. wk%mv(1)%get_ncols() == ncols .and. &
-            & same_type_as(wk%mv(1)%v,mvmold)) cycle
+          if (size(wk%mv) == nw) then
+            if (wk%mv(1)%get_ncols() == ncols .and. same_type_as(wk%mv(1)%v,mvmold) .and. &
+              & wk%mv(4)%get_nrows() >= transfer_desc%get_local_cols()) cycle
+          end if
           call wk%free_block(info)
           if (info /= psb_success_) return
         end if
@@ -1318,7 +1339,11 @@ contains
           return
         end if
         do i = 1, nw
-          call psb_geasb(wk%mv(i),lv%base_desc,info,n=ncols,mold=mvmold,scratch=.true.)
+          if (i == 4) then
+            call psb_geasb(wk%mv(i),transfer_desc,info,n=ncols,mold=mvmold,scratch=.true.)
+          else
+            call psb_geasb(wk%mv(i),lv%base_desc,info,n=ncols,mold=mvmold,scratch=.true.)
+          end if
           if (info /= psb_success_) then
             call wk%free_block(ierr)
             return
