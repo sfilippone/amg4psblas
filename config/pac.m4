@@ -561,37 +561,37 @@ FCFLAGS=" $PSBLAS_INCLUDES $save_FCFLAGS"
 PSBLAS_LIBS="-lpsb_linsolve -lpsb_prec -lpsb_util -lpsb_ext -lpsb_base $PSBLAS_LIBS"
 LDFLAGS=" $PSBLAS_LIBS $save_LDFLAGS"
 
-dnl ac_compile='${MPIFC-$FC} -c -o conftest${ac_objext} $FMFLAG$PSBLAS_DIR/include $FMFLAG$PSBLAS_DIR/lib conftest.$ac_ext  1>&5'
-dnl ac_link='${MPIFC-$FC} -o conftest${ac_exeext} $FCFLAGS $LDFLAGS conftest.$ac_ext $FMFLAG$PSBLAS_DIR/include -L$PSBLAS_DIR/lib -lpsb_base $LIBS 1>&5'
+ ac_compile='${MPIFC-$FC} -c -o conftest${ac_objext} $FMFLAG$PSBLAS_DIR/include $FMFLAG$PSBLAS_DIR/lib conftest.$ac_ext  1>&5'
+ ac_link='${MPIFC-$FC} -o conftest${ac_exeext} $FCFLAGS $LDFLAGS conftest.$ac_ext $FMFLAG$PSBLAS_DIR/include -L$PSBLAS_DIR/lib -lpsb_base $LIBS 1>&5'
 dnl Warning : square brackets are EVIL!
 
 AC_LINK_IFELSE([
-		program test
-		use iso_fortran_env
-		use psb_base_mod
-		if (psb_ipk_ == int32) then
-		  print *, '4'
-		elseif (psb_ipk_ == int64) then
-		  print *, '8'
-		else
-		  print *, '-1'
-		end if
-		end program test],
+program test
+use iso_fortran_env
+use psb_base_mod
+if (psb_ipk_ == int32) then
+  print *, '4'
+elseif (psb_ipk_ == int64) then
+  print *, '8'
+else
+  print *, '-1'
+end if
+end program test],
 	       [pac_cv_psblas_ipk=`./conftest${ac_exeext} | sed 's/^ *//'`],
 	       [pac_cv_psblas_ipk="unknown"])
   
 AC_LINK_IFELSE([
-		program test
-		use iso_fortran_env
-		use psb_base_mod
-		if (psb_lpk_ == int32) then
-		  print *, '4'
-		elseif (psb_lpk_ == int64) then
-		  print *, '8'
-		else
-		  print *, '-1'
-		end if
-		end program test],
+program test
+use iso_fortran_env
+use psb_base_mod
+if (psb_lpk_ == int32) then
+  print *, '4'
+elseif (psb_lpk_ == int64) then
+  print *, '8'
+else
+  print *, '-1'
+end if
+end program test],
 	       [pac_cv_psblas_lpk=`./conftest${ac_exeext} | sed 's/^ *//'`],
 	       [pac_cv_psblas_lpk="unknown"])
 LDFLAGS="$save_LDFLAGS";

@@ -601,6 +601,7 @@ else
   AC_MSG_NOTICE([Am configuring with PSBLAS version $pac_cv_psblas_major.$pac_cv_psblas_minor.$pac_cv_psblas_patchlevel.])
 fi
 PAC_FORTRAN_PSBLAS_INTEGER_SIZES()
+AC_MSG_NOTICE([PSBLAS size of IPK "$pac_cv_psblas_ipk".])
 AC_MSG_NOTICE([PSBLAS size of LPK "$pac_cv_psblas_lpk".])
 if test x"$pac_cv_psblas_lpk" == x8"" ; then
    CXXMATCHBOXBIT="#define AMG_MATCHBOXP_BIT64"

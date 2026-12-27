@@ -8326,20 +8326,22 @@ FCFLAGS=" $PSBLAS_INCLUDES $save_FCFLAGS"
 PSBLAS_LIBS="-lpsb_linsolve -lpsb_prec -lpsb_util -lpsb_ext -lpsb_base $PSBLAS_LIBS"
 LDFLAGS=" $PSBLAS_LIBS $save_LDFLAGS"
 
+ ac_compile='${MPIFC-$FC} -c -o conftest${ac_objext} $FMFLAG$PSBLAS_DIR/include $FMFLAG$PSBLAS_DIR/lib conftest.$ac_ext  1>&5'
+ ac_link='${MPIFC-$FC} -o conftest${ac_exeext} $FCFLAGS $LDFLAGS conftest.$ac_ext $FMFLAG$PSBLAS_DIR/include -L$PSBLAS_DIR/lib -lpsb_base $LIBS 1>&5'
 
 cat > conftest.$ac_ext <<_ACEOF
 
-		program test
-		use iso_fortran_env
-		use psb_base_mod
-		if (psb_ipk_ == int32) then
-		  print *, '4'
-		elseif (psb_ipk_ == int64) then
-		  print *, '8'
-		else
-		  print *, '-1'
-		end if
-		end program test
+program test
+use iso_fortran_env
+use psb_base_mod
+if (psb_ipk_ == int32) then
+  print *, '4'
+elseif (psb_ipk_ == int64) then
+  print *, '8'
+else
+  print *, '-1'
+end if
+end program test
 _ACEOF
 if ac_fn_fc_try_link "$LINENO"
 then :
@@ -8353,17 +8355,17 @@ rm -f core conftest.err conftest.$ac_objext conftest.beam \
 
 cat > conftest.$ac_ext <<_ACEOF
 
-		program test
-		use iso_fortran_env
-		use psb_base_mod
-		if (psb_lpk_ == int32) then
-		  print *, '4'
-		elseif (psb_lpk_ == int64) then
-		  print *, '8'
-		else
-		  print *, '-1'
-		end if
-		end program test
+program test
+use iso_fortran_env
+use psb_base_mod
+if (psb_lpk_ == int32) then
+  print *, '4'
+elseif (psb_lpk_ == int64) then
+  print *, '8'
+else
+  print *, '-1'
+end if
+end program test
 _ACEOF
 if ac_fn_fc_try_link "$LINENO"
 then :
@@ -8385,6 +8387,8 @@ ac_compile='$CC -c $CFLAGS $CPPFLAGS conftest.$ac_ext >&5'
 ac_link='$CC -o conftest$ac_exeext $CFLAGS $CPPFLAGS $LDFLAGS conftest.$ac_ext $LIBS >&5'
 ac_compiler_gnu=$ac_cv_c_compiler_gnu
 
+{ printf "%s\n" "$as_me:${as_lineno-$LINENO}: PSBLAS size of IPK \"$pac_cv_psblas_ipk\"." >&5
+printf "%s\n" "$as_me: PSBLAS size of IPK \"$pac_cv_psblas_ipk\"." >&6;}
 { printf "%s\n" "$as_me:${as_lineno-$LINENO}: PSBLAS size of LPK \"$pac_cv_psblas_lpk\"." >&5
 printf "%s\n" "$as_me: PSBLAS size of LPK \"$pac_cv_psblas_lpk\"." >&6;}
 if test x"$pac_cv_psblas_lpk" == x8"" ; then
