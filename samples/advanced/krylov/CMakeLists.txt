@@ -23,7 +23,7 @@ foreach(kind IN ITEMS lyapunov lyapunov_block)
     set(sample "amg_${arith}${kind}_sample")
     add_executable(${sample} "${sample}.F90")
     target_link_libraries(${sample} PRIVATE lyapunov_input amg4psblas::amgprec
-      psblas::krylov psblas::ext MPI::MPI_Fortran)
+      psblas::krylov psblas::util psblas::ext MPI::MPI_Fortran)
     if(TARGET psblas::cuda)
       target_compile_definitions(${sample} PRIVATE PSB_HAVE_CUDA)
       target_link_libraries(${sample} PRIVATE psblas::cuda)
