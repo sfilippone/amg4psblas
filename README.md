@@ -153,5 +153,5 @@ available for AMG4PSBLAS either and the operation will be purely on CPU/MPI. See
 - Federica   Montesano 
 - Luca       Pepè Sciarria
 - Andrea     Di Iorio
-- Ambra	    Abdullahi Hassan
+- Ambra      Abdullahi Hassan
 - Alfredo    Buttari
