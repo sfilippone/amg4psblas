@@ -136,9 +136,21 @@ set(amg_d_pde3d_SOURCES
     amg_d_genpde_mod.F90
     ${DGEN3D}
 )
+set(amg_d_pde3d_block_SOURCES
+    ${COMMON_SOURCE}
+    amg_d_pde3d_block.F90
+    amg_d_genpde_mod.F90
+    ${DGEN3D}
+)
 set(amg_s_pde3d_SOURCES
     ${COMMON_SOURCE} 
     amg_s_pde3d.F90
+    amg_s_genpde_mod.F90
+    ${SGEN3D}
+)
+set(amg_s_pde3d_block_SOURCES
+    ${COMMON_SOURCE}
+    amg_s_pde3d_block.F90
     amg_s_genpde_mod.F90
     ${SGEN3D}
 )
@@ -180,9 +192,22 @@ endfunction()
 
 # Create executables
 create_amg_executable(amg_d_pde3d "${amg_d_pde3d_SOURCES}")
+create_amg_executable(amg_d_pde3d_block "${amg_d_pde3d_block_SOURCES}")
+target_link_libraries(amg_d_pde3d_block PUBLIC psblas::ext)
+set_target_properties(amg_d_pde3d_block PROPERTIES Fortran_MODULE_DIRECTORY "${CMAKE_Fortran_MODULE_DIRECTORY}/amg_d_pde3d_block")
 create_amg_executable(amg_s_pde3d "${amg_s_pde3d_SOURCES}")
+create_amg_executable(amg_s_pde3d_block "${amg_s_pde3d_block_SOURCES}")
+target_link_libraries(amg_s_pde3d_block PUBLIC psblas::ext)
+set_target_properties(amg_s_pde3d_block PROPERTIES Fortran_MODULE_DIRECTORY "${CMAKE_Fortran_MODULE_DIRECTORY}/amg_s_pde3d_block")
 create_amg_executable(amg_d_pde2d "${amg_d_pde2d_SOURCES}")
 create_amg_executable(amg_s_pde2d "${amg_s_pde2d_SOURCES}")
+
+if(TARGET psblas::cuda)
+    foreach(sample amg_d_pde3d_block amg_s_pde3d_block)
+        target_compile_definitions(${sample} PRIVATE PSB_HAVE_CUDA)
+        target_link_libraries(${sample} PRIVATE psblas::cuda)
+    endforeach()
+endif()
 
 # Create "runs" directory (if it doesn't exist)
 add_custom_target(create_runs_dir
@@ -191,7 +216,9 @@ add_custom_target(create_runs_dir
     COMMENT "Creating runs directory"
 )
 add_dependencies(amg_d_pde3d create_runs_dir)
+add_dependencies(amg_d_pde3d_block create_runs_dir)
 add_dependencies(amg_s_pde3d create_runs_dir)
+add_dependencies(amg_s_pde3d_block create_runs_dir)
 add_dependencies(amg_d_pde2d create_runs_dir)
 add_dependencies(amg_s_pde2d create_runs_dir)
 
@@ -222,7 +249,9 @@ add_custom_target(check
 # Install target (optional)
 install(TARGETS
     amg_d_pde3d
+    amg_d_pde3d_block
     amg_s_pde3d
+    amg_s_pde3d_block
     amg_d_pde2d
     amg_s_pde2d
     DESTINATION bin

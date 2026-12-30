@@ -22,6 +22,9 @@ autom4te.cache
 
 # the executable from tests
 runs
+!samples/advanced/pdegen/runs/
+samples/advanced/pdegen/runs/*
+!samples/advanced/pdegen/runs/*.inp
 
 # Documentation temporary files
 docs/src/userguide.pdf
