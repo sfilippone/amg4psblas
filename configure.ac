@@ -256,7 +256,7 @@ PAC_ARG_WITH_EXTRA_LIBS
 
 # Check if we need extra libs (e.g. for OpenMPI)
 AC_MSG_CHECKING([Extra mpicxx libs?])
-xtrlibs=`mpicxx --showme:link 2>/dev/null`;
+xtrlibs=`$MPICXX --showme:link 2>/dev/null`;
 if (( $? == 0 ))
 then
   EXTRA_LIBS="$EXTRA_LIBS $xtrlibs";
